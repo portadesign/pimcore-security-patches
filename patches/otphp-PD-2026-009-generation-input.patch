@@ -1,0 +1,67 @@
+ID: PD-2026-009 (no public advisory, Portadesign hardening)
+Package: spomky-labs/otphp
+Verified: 10.0.3
+Summary: OTP generation rejects a negative input with InvalidArgumentException; it used to loop until the memory limit (a TOTP timestamp before the epoch, a negative HOTP counter). TOTP::verify() with a window skips slots before the epoch or beyond the integer range, reachable through a period taken from a provisioning URI, which ended in the same memory exhaustion or in TypeError. The algorithm parameter must be an HMAC-capable digest (hash_hmac_algos()), so crc32 and similar fail on load instead of ValueError in hash_hmac(), and a percent sign in the rejected name is no longer read as a format specifier of the error message (ValueError).
+diff --git a/src/OTP.php b/src/OTP.php
+--- a/src/OTP.php
++++ b/src/OTP.php
+@@ -42,6 +42,8 @@
+      */
+     protected function generateOTP(int $input): string
+     {
++        Assertion::greaterOrEqualThan($input, 0, 'The input must be at least 0.');
++
+         $hash = hash_hmac($this->getDigest(), $this->intToByteString($input), $this->getDecodedSecret(), true);
+ 
+         $hmac = array_values(unpack('C*', $hash));
+diff --git a/src/ParameterTrait.php b/src/ParameterTrait.php
+--- a/src/ParameterTrait.php
++++ b/src/ParameterTrait.php
+@@ -169,7 +169,7 @@
+             },
+             'algorithm' => function ($value): string {
+                 $value = mb_strtolower($value);
+-                Assertion::inArray($value, hash_algos(), sprintf('The "%s" digest is not supported.', $value));
++                Assertion::inArray($value, hash_hmac_algos(), sprintf('The "%s" digest is not supported.', str_replace('%', '%%', $value)));
+ 
+                 return $value;
+             },
+diff --git a/src/TOTP.php b/src/TOTP.php
+--- a/src/TOTP.php
++++ b/src/TOTP.php
+@@ -78,13 +78,14 @@
+     {
+         $window = abs($window);
+ 
+-        for ($i = 0; $i <= $window; ++$i) {
+-            $next = $i * $this->getPeriod() + $timestamp;
+-            $previous = -$i * $this->getPeriod() + $timestamp;
+-            $valid = $this->compareOTP($this->at($next), $otp) ||
+-                $this->compareOTP($this->at($previous), $otp);
++        if ($this->compareOTP($this->at($timestamp), $otp)) {
++            return true;
++        }
++
++        for ($i = 1; $i <= $window; ++$i) {
++            $offset = $i * $this->getPeriod();
+ 
+-            if ($valid) {
++            if ($this->matchesSlot($timestamp + $offset, $otp) || $this->matchesSlot($timestamp - $offset, $otp)) {
+                 return true;
+             }
+         }
+@@ -92,6 +93,14 @@
+         return false;
+     }
+ 
++    /**
++     * @param int|float $timestamp
++     */
++    private function matchesSlot($timestamp, string $otp): bool
++    {
++        return \is_int($timestamp) && $timestamp >= $this->getEpoch() && $this->compareOTP($this->at($timestamp), $otp);
++    }
++
+     private function getTimestamp(?int $timestamp): int
+     {
+         $timestamp = $timestamp ?? time();

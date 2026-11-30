@@ -47,6 +47,9 @@ $auditIgnore = [];
 foreach ($manifest['advisories'] as $advisory) {
     if (is_string($advisory['pksa'])) {
         $auditIgnore[$advisory['pksa']] = $advisory['reason'];
+        if (is_string($advisory['ghsa'] ?? null)) {
+            $auditIgnore[$advisory['ghsa']] = $advisory['reason'];
+        }
     } elseif (str_starts_with(haystack: $advisory['cve'], needle: 'CVE-')) {
         $auditIgnore[$advisory['cve']] = $advisory['reason'];
         if (is_string($advisory['ghsa'] ?? null)) {
@@ -67,7 +70,10 @@ foreach ($manifest['advisories'] as $advisory) {
     }
 
     $vulnerability = ['name' => $advisory['cve']];
-    $aliases = array_values(array: array_filter(array: [$advisory['pksa'], $advisory['ghsa'] ?? null], callback: is_string(...)));
+    $aliases = array_values(array: array_filter(
+        array: [$advisory['pksa'], $advisory['ghsa'] ?? null],
+        callback: static fn (?string $alias): bool => null !== $alias && $alias !== $advisory['cve'],
+    ));
     if ([] !== $aliases) {
         $vulnerability['aliases'] = $aliases;
     }

@@ -1,0 +1,52 @@
+Advisory: GHSA-2jx3-65f3-xr8r (PKSA-qv5y-crcz-9nxw, no CVE)
+Package: spomky-labs/otphp
+Verified: 10.0.3
+Summary: OTP::setParameter() no longer resolves a parameter name to an object property: label and issuer are routed to their fields by name after their validation callbacks, the names of the internal properties parameters and issuer_included_as_parameter are rejected, everything else is stored as a parameter. Factory::loadFromProvisioningUri() accepts only string query values (no nested arrays, checked before the object is created), rejects a label query key (the label comes from the path) and passes numeric keys as strings, so a provisioning URI either loads or fails with InvalidArgumentException and cannot replace the parameter store, the label or the issuer flag.
+diff --git a/src/Factory.php b/src/Factory.php
+--- a/src/Factory.php
++++ b/src/Factory.php
+@@ -47,7 +47,8 @@
+     private static function populateParameters(OTPInterface &$otp, array $data): void
+     {
+         foreach ($data['query'] as $key => $value) {
+-            $otp->setParameter($key, $value);
++            Assertion::false('label' === $key, 'Not a valid OTP provisioning URI');
++            $otp->setParameter((string) $key, $value);
+         }
+     }
+ 
+@@ -82,6 +83,9 @@
+         }
+         Assertion::eq('otpauth', $data['scheme'], 'Not a valid OTP provisioning URI');
+         parse_str($data['query'], $data['query']);
++        foreach ($data['query'] as $value) {
++            Assertion::string($value, 'Not a valid OTP provisioning URI');
++        }
+         Assertion::keyExists($data['query'], 'secret', 'Not a valid OTP provisioning URI');
+     }
+ 
+diff --git a/src/ParameterTrait.php b/src/ParameterTrait.php
+--- a/src/ParameterTrait.php
++++ b/src/ParameterTrait.php
+@@ -130,6 +130,8 @@
+ 
+     public function setParameter(string $parameter, $value): void
+     {
++        Assertion::false(\in_array($parameter, ['parameters', 'issuer_included_as_parameter'], true), sprintf('Parameter "%s" is reserved.', $parameter));
++
+         $map = $this->getParameterMap();
+ 
+         if (true === \array_key_exists($parameter, $map)) {
+@@ -137,8 +139,10 @@
+             $value = $callback($value);
+         }
+ 
+-        if (property_exists($this, $parameter)) {
+-            $this->$parameter = $value;
++        if ('label' === $parameter) {
++            $this->label = $value;
++        } elseif ('issuer' === $parameter) {
++            $this->issuer = $value;
+         } else {
+             $this->parameters[$parameter] = $value;
+         }

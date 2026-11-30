@@ -1,0 +1,18 @@
+Advisory: GHSA-g7m4-839x-ch6v (PKSA-kbc7-dq62-pt7d, no CVE)
+Package: spomky-labs/otphp
+Verified: 10.0.3
+Summary: The digits parameter must be an integer or a string of decimal digits between 1 and 10 (the truncated HMAC value has at most 10 digits), from a provisioning URI, TOTP::create(), HOTP::create() or setParameter() alike. A larger value made 10 ** digits overflow and OTP generation fail with DivisionByZeroError; a non-numeric value was cast to 0 and produced the constant code "0".
+diff --git a/src/ParameterTrait.php b/src/ParameterTrait.php
+--- a/src/ParameterTrait.php
++++ b/src/ParameterTrait.php
+@@ -174,7 +174,9 @@
+                 return $value;
+             },
+             'digits' => function ($value): int {
+-                Assertion::greaterThan($value, 0, 'Digits must be at least 1.');
++                Assertion::true(\is_int($value) || (\is_string($value) && 1 === preg_match('/^[0-9]+$/D', $value)), 'Digits must be an integer.');
++                Assertion::greaterThan((int) $value, 0, 'Digits must be at least 1.');
++                Assertion::lessOrEqualThan((int) $value, 10, 'Digits must be at most 10.');
+ 
+                 return (int) $value;
+             },

@@ -1,6 +1,6 @@
 {
     "name": "portadesign/pimcore-security-patches",
-    "description": "Security hardening of pimcore/pimcore 10.6.x against published CVEs, applied automatically on composer require, install and update",
+    "description": "Security patches for pimcore/pimcore 10.6.x and its dependency spomky-labs/otphp 10.0.3 against published advisories, applied automatically on composer require, install and update",
     "type": "composer-plugin",
     "license": "GPL-3.0-or-later",
     "authors": [
@@ -23,6 +23,7 @@
     "conflict": {
         "phpoffice/phpspreadsheet": "<1.30.7",
         "pimcore/pimcore": "<10.6.9 || >=10.7",
+        "spomky-labs/otphp": "<10.0.3 || >10.0.3",
         "twig/twig": "<3.27.0"
     },
     "autoload": {
@@ -249,6 +250,28 @@
                     "description": "CVE-2026-115898: workflow notification deeplink percent-encodes the router base URL (apply after the PD-2026-002 and PD-2026-005 patches)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/pimcore-CVE-2026-115898-workflow-deeplink.patch",
                     "sha256": "35f707c0c84dec61b98e5488f237e39cc9e8b06e14ae7abe97283051c6339eb8"
+                }
+            ],
+            "spomky-labs/otphp": [
+                {
+                    "description": "GHSA-2jx3-65f3-xr8r: provisioning URI keys no longer write object properties; setParameter() rejects the internal names, the factory accepts only string values and no label key",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch",
+                    "sha256": "4e6e87ab1fbf56155f7c320c13baa9fe1aeb639df5ff8690f1c625119ed828c0"
+                },
+                {
+                    "description": "GHSA-g7m4-839x-ch6v: digits must be an integer between 1 and 10",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/otphp-GHSA-g7m4-839x-ch6v-digits-bound.patch",
+                    "sha256": "c08b37124f0c122f2ed94ba29892af528cead0634f4ddac2340c86c02e04f06f"
+                },
+                {
+                    "description": "GHSA-526c-px8p-72x8: HOTP verification window bounded at PHP_INT_MAX - 1 without integer overflow",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/otphp-GHSA-526c-px8p-72x8-hotp-counter-window.patch",
+                    "sha256": "164b132e960cf803478a3cb97a27ec7c5b27486cf91aed3a54ce768d4081466b"
+                },
+                {
+                    "description": "PD-2026-009: negative OTP input rejected, TOTP window slots before the epoch or beyond the integer range skipped, algorithm limited to HMAC digests (hardening, no public advisory)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/otphp-PD-2026-009-generation-input.patch",
+                    "sha256": "ca5abe28944a4734242227e17c8ddf577ebfde6b0d1cb9238d0b5865c08cf5a9"
                 }
             ]
         }

@@ -1,0 +1,29 @@
+Advisory: GHSA-526c-px8p-72x8 (PKSA-t85t-2sdq-9qvz, no CVE)
+Package: spomky-labs/otphp
+Verified: 10.0.3
+Summary: HOTP::verify() bounds its window loop at PHP_INT_MAX - 1 without integer overflow: the last counter it accepts is PHP_INT_MAX - 1 (the stored counter then becomes PHP_INT_MAX) and an exhausted counter returns false, where the loop variable used to become a float and raise TypeError in at() or updateCounter(). A window of PHP_INT_MIN is rejected with InvalidArgumentException.
+diff --git a/src/HOTP.php b/src/HOTP.php
+--- a/src/HOTP.php
++++ b/src/HOTP.php
+@@ -66,14 +66,20 @@
+ 
+     private function getWindow(?int $window): int
+     {
++        Assertion::false(PHP_INT_MIN === $window, 'The window is out of range.');
++
+         return abs($window ?? 0);
+     }
+ 
+     private function verifyOtpWithWindow(string $otp, int $counter, ?int $window): bool
+     {
+         $window = $this->getWindow($window);
++        $last = PHP_INT_MAX - 1;
++        if ($counter <= $last - $window) {
++            $last = $counter + $window;
++        }
+ 
+-        for ($i = $counter; $i <= $counter + $window; ++$i) {
++        for ($i = $counter; $i <= $last; ++$i) {
+             if ($this->compareOTP($this->at($i), $otp)) {
+                 $this->updateCounter($i + 1);
+ 

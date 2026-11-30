@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-11-18T12:58:07Z",
-    "last_updated": "2026-11-18T12:58:07Z",
+    "timestamp": "2026-11-30T13:20:38Z",
+    "last_updated": "2026-11-30T13:20:38Z",
     "version": 2,
     "tooling": "pimcore-security-patches v10.6.0",
     "statements": [
@@ -954,6 +954,78 @@
             "status": "not_affected",
             "justification": "vulnerable_code_not_present",
             "impact_statement": "The advisory concerns Authentication::safelyUnserialize(), which does not exist in 10.6.9 (affected range starts at 11.0.0). lib/Tool/Authentication.php:79 reads the user attribute of the read-only admin session (:78), accepts it only as Pimcore\\Model\\User (:81) and reloads it by id (:83); no Pimcore code deserialises a session token string."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-2jx3-65f3-xr8r",
+                "aliases": [
+                    "PKSA-qv5y-crcz-9nxw"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/spomky-labs/otphp@10.0.3",
+                    "identifiers": {
+                        "purl": "pkg:composer/spomky-labs/otphp@10.0.3"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/spomky-labs/otphp@v10.0.3",
+                    "identifiers": {
+                        "purl": "pkg:composer/spomky-labs/otphp@v10.0.3"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch. No CVE assigned. Paths on 10.0.3, all closed: a parameters key replaced the whole parameter store (secret and every validated value, including an unvalidated label or digits); issuer_included_as_parameter made every later call fail with TypeError; a label query key replaced the label taken from the path; array values (secret[], issuer[], algorithm[]) and numeric keys raised TypeError inside Factory::loadFromProvisioningUri(). OTP::setParameter() no longer uses property_exists(): label and issuer are routed by name after their validation callbacks and the two internal names are rejected. The factory accepts only string query values and no label key, so a URI either loads or fails with InvalidArgumentException. 10.0.3 has no clock property. issuer stays a query parameter, custom string parameters (image) still load. Nothing in pimcore/pimcore 10.6.9 or scheb/2fa-google-authenticator calls Factory::loadFromProvisioningUri(); the status does not depend on that. See tests/ThirdParty/OtphpProvisioningUriParametersTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-g7m4-839x-ch6v",
+                "aliases": [
+                    "PKSA-kbc7-dq62-pt7d"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/spomky-labs/otphp@10.0.3",
+                    "identifiers": {
+                        "purl": "pkg:composer/spomky-labs/otphp@10.0.3"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/spomky-labs/otphp@v10.0.3",
+                    "identifiers": {
+                        "purl": "pkg:composer/spomky-labs/otphp@v10.0.3"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/otphp-GHSA-g7m4-839x-ch6v-digits-bound.patch. No CVE assigned. The digits callback accepts an integer or a string of decimal digits between 1 and 10 only, for a provisioning URI, TOTP::create(), HOTP::create() and setParameter() alike, so 10 ** digits cannot overflow and at(), now() and verify() no longer raise DivisionByZeroError. The same callback cast a non-numeric value to 0, which produced the constant code \"0\"; that is rejected too. 6, 8 and 10 digits keep the RFC 4226 values. See tests/ThirdParty/OtphpDigitsBoundTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-526c-px8p-72x8",
+                "aliases": [
+                    "PKSA-t85t-2sdq-9qvz"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/spomky-labs/otphp@10.0.3",
+                    "identifiers": {
+                        "purl": "pkg:composer/spomky-labs/otphp@10.0.3"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/spomky-labs/otphp@v10.0.3",
+                    "identifiers": {
+                        "purl": "pkg:composer/spomky-labs/otphp@v10.0.3"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/otphp-GHSA-526c-px8p-72x8-hotp-counter-window.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of Spomky-Labs/otphp. HOTP::verify() bounds its window loop at PHP_INT_MAX - 1 without integer overflow. Closed paths: a counter of PHP_INT_MAX from a provisioning URI (larger decimals are cast to it) with a wrong and with a correct code, a counter plus window reaching or exceeding PHP_INT_MAX, and a counter of PHP_INT_MAX passed to verify(); all returned TypeError and now return false. The last accepted counter is PHP_INT_MAX - 1, after which the object is exhausted. A window of PHP_INT_MIN is rejected with InvalidArgumentException. The negative input to at() named in the advisory is rejected by the PD-2026-009 patch. See tests/ThirdParty/OtphpHotpCounterTest.php."
         }
     ]
 }

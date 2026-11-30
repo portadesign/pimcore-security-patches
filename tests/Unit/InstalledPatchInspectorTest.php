@@ -96,6 +96,29 @@ PATCH;
         self::assertSame(1, substr_count($io->getOutput(), 'neither patch nor git found, cannot verify patches'));
     }
 
+    public function testMissingPatchesAreCountedForTheirOwnPackage(): void
+    {
+        $runner = new class() implements \Portadesign\PimcoreSecurityPatches\ProcessRunner {
+            public function run(array $command, string $cwd, array $env = []): int
+            {
+                return '/install/two' === $cwd ? 1 : 0;
+            }
+
+            public function lastOutput(): string
+            {
+                return '';
+            }
+        };
+        $inspector = $this->inspector(runner: $runner, io: new \Composer\IO\BufferIO());
+
+        $result = $inspector->inspectAll(targets: [
+            'vendor/one' => ['installPath' => '/install/one', 'patches' => [$this->localPatch(), $this->localPatch()]],
+            'vendor/two' => ['installPath' => '/install/two', 'patches' => [$this->localPatch()]],
+        ]);
+
+        self::assertSame(['checked' => 3, 'missing' => ['vendor/two' => 1]], $result);
+    }
+
     public function testNoWarningWhenToolsWork(): void
     {
         $io = new \Composer\IO\BufferIO();

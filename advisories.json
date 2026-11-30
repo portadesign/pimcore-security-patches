@@ -2,6 +2,9 @@
     "products": {
         "pimcore/pimcore": [
             "10.6.9"
+        ],
+        "spomky-labs/otphp": [
+            "10.0.3"
         ]
     },
     "advisories": [
@@ -431,6 +434,44 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-PD-2026-008-mail-document-params.patch",
             "reason": "PD-2026-008: no public advisory; mail parameters are not evaluated as Twig by the document, HTML and plain text render passes (newsletter confirmation and newsletter mails, workflow notification document mails), Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "GHSA-2jx3-65f3-xr8r",
+            "ghsa": "GHSA-2jx3-65f3-xr8r",
+            "pksa": "PKSA-qv5y-crcz-9nxw",
+            "status": "fixed",
+            "package": "spomky-labs/otphp",
+            "patch": "patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch",
+            "notes": "No CVE assigned. Paths on 10.0.3, all closed: a parameters key replaced the whole parameter store (secret and every validated value, including an unvalidated label or digits); issuer_included_as_parameter made every later call fail with TypeError; a label query key replaced the label taken from the path; array values (secret[], issuer[], algorithm[]) and numeric keys raised TypeError inside Factory::loadFromProvisioningUri(). OTP::setParameter() no longer uses property_exists(): label and issuer are routed by name after their validation callbacks and the two internal names are rejected. The factory accepts only string query values and no label key, so a URI either loads or fails with InvalidArgumentException. 10.0.3 has no clock property. issuer stays a query parameter, custom string parameters (image) still load. Nothing in pimcore/pimcore 10.6.9 or scheb/2fa-google-authenticator calls Factory::loadFromProvisioningUri(); the status does not depend on that. See tests/ThirdParty/OtphpProvisioningUriParametersTest.php.",
+            "reason": "GHSA-2jx3-65f3-xr8r fixed by portadesign/pimcore-security-patches"
+        },
+        {
+            "cve": "GHSA-g7m4-839x-ch6v",
+            "ghsa": "GHSA-g7m4-839x-ch6v",
+            "pksa": "PKSA-kbc7-dq62-pt7d",
+            "status": "fixed",
+            "package": "spomky-labs/otphp",
+            "patch": "patches/otphp-GHSA-g7m4-839x-ch6v-digits-bound.patch",
+            "notes": "No CVE assigned. The digits callback accepts an integer or a string of decimal digits between 1 and 10 only, for a provisioning URI, TOTP::create(), HOTP::create() and setParameter() alike, so 10 ** digits cannot overflow and at(), now() and verify() no longer raise DivisionByZeroError. The same callback cast a non-numeric value to 0, which produced the constant code \"0\"; that is rejected too. 6, 8 and 10 digits keep the RFC 4226 values. See tests/ThirdParty/OtphpDigitsBoundTest.php.",
+            "reason": "GHSA-g7m4-839x-ch6v fixed by portadesign/pimcore-security-patches"
+        },
+        {
+            "cve": "GHSA-526c-px8p-72x8",
+            "ghsa": "GHSA-526c-px8p-72x8",
+            "pksa": "PKSA-t85t-2sdq-9qvz",
+            "status": "fixed",
+            "package": "spomky-labs/otphp",
+            "patch": "patches/otphp-GHSA-526c-px8p-72x8-hotp-counter-window.patch",
+            "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of Spomky-Labs/otphp. HOTP::verify() bounds its window loop at PHP_INT_MAX - 1 without integer overflow. Closed paths: a counter of PHP_INT_MAX from a provisioning URI (larger decimals are cast to it) with a wrong and with a correct code, a counter plus window reaching or exceeding PHP_INT_MAX, and a counter of PHP_INT_MAX passed to verify(); all returned TypeError and now return false. The last accepted counter is PHP_INT_MAX - 1, after which the object is exhausted. A window of PHP_INT_MIN is rejected with InvalidArgumentException. The negative input to at() named in the advisory is rejected by the PD-2026-009 patch. See tests/ThirdParty/OtphpHotpCounterTest.php.",
+            "reason": "GHSA-526c-px8p-72x8 fixed by portadesign/pimcore-security-patches"
+        },
+        {
+            "cve": "PD-2026-009",
+            "pksa": null,
+            "status": "hardening",
+            "package": "spomky-labs/otphp",
+            "patch": "patches/otphp-PD-2026-009-generation-input.patch",
+            "reason": "PD-2026-009: no public advisory; spomky-labs/otphp 10.0.3 rejects a negative OTP input instead of exhausting memory (epoch or period taken from a provisioning URI), skips TOTP window slots before the epoch or beyond the integer range and accepts only HMAC digests as algorithm, Portadesign hardening, not listed in the VEX"
         }
     ]
 }
