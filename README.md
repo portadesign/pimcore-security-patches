@@ -1,6 +1,6 @@
 # pimcore-security-patches
 
-Security patches for `pimcore/pimcore` 10.6.9 (Pimcore 10, PHP 8.1) and its two-factor dependency `spomky-labs/otphp` 10.0.3, applied by [cweagans/composer-patches](https://github.com/cweagans/composer-patches) 2.
+Security patches for `pimcore/pimcore` 10.6.9 (Pimcore 10, PHP 8.1), its two-factor dependency `spomky-labs/otphp` 10.0.3 and `firebase/php-jwt` 6.11.1 (pulled in by `google/auth` and `google/apiclient`), applied by [cweagans/composer-patches](https://github.com/cweagans/composer-patches) 2.
 
 ## Install
 
@@ -14,11 +14,12 @@ composer require portadesign/pimcore-security-patches:^10.6
 bin/console cache:clear
 ```
 
-Commit `composer.json`, `composer.lock` and `patches.lock.json`. Every `composer install`/`update` verifies the patches and re-applies them when needed. `pimcore/pimcore` must be 10.6.9 (`conflict` rejects older and 10.7+). `spomky-labs/otphp` must be 10.0.3, the last release the two-factor bundle of Pimcore 10.6.9 allows (`conflict` rejects every other version). `conflict` also rejects `phpoffice/phpspreadsheet <1.30.7` and `twig/twig <3.27.0` (GitHub advisories up to 3.26.0); if `composer require` reports one, run `composer update phpoffice/phpspreadsheet twig/twig spomky-labs/otphp` first.
+Commit `composer.json`, `composer.lock` and `patches.lock.json`. Every `composer install`/`update` verifies the patches and re-applies them when needed. `pimcore/pimcore` must be 10.6.9 (`conflict` rejects older and 10.7+). `spomky-labs/otphp` must be 10.0.3, the last release the two-factor bundle of Pimcore 10.6.9 allows (`conflict` rejects every other version). `firebase/php-jwt`, where a project has it, must be 6.11.1, the last 6.x (`conflict` rejects every other version; a project without it is not affected). `conflict` also rejects `phpoffice/phpspreadsheet <1.30.7` and `twig/twig <3.27.0` (GitHub advisories up to 3.26.0); if `composer require` reports one, run `composer update phpoffice/phpspreadsheet twig/twig spomky-labs/otphp firebase/php-jwt` first.
 
 - Set `general.domain` (System Settings) before use: lost-password and invitation links are built on it (or on the request host when `framework.trusted_hosts` is set); without either, the reset and invitation mails are not sent.
-- Composer 2.10+ blocks `pimcore/pimcore` and `spomky-labs/otphp` because of open advisories: put the `config.policy` part of `audit-ignore.json` into `composer.json` before `composer require`.
+- Composer 2.10+ blocks `pimcore/pimcore`, `spomky-labs/otphp` and `firebase/php-jwt` because of open advisories: put the `config.policy` part of `audit-ignore.json` into `composer.json` before `composer require`.
 - Updating from v10.6.0: `composer update portadesign/pimcore-security-patches spomky-labs/otphp`, commit `composer.lock` and `patches.lock.json`, copy `audit-ignore.json` again and drop hand-written ignores of the otphp advisories (PKSA-qv5y-crcz-9nxw, PKSA-kbc7-dq62-pt7d, PKSA-t85t-2sdq-9qvz).
+- Updating from v10.6.1: `composer update portadesign/pimcore-security-patches firebase/php-jwt`, commit `composer.lock` and `patches.lock.json`, copy `audit-ignore.json` again and drop a hand-written ignore of the php-jwt advisory (PKSA-y2cr-5h3j-g3ys).
 - `league/csv` 9.11.0 and later breaks pristine Pimcore 10.6.9 (compile error: `Pimcore\Helper\CsvFormulaFormatter::unEscapeField()` clashes with `EscapeFormula::unescapeField()`), unrelated to these patches. Keep it at `>=9.7 <9.11`: `composer require 'league/csv:>=9.7 <9.11' -W`.
 
 ### Project on `cweagans/composer-patches` 1.x
@@ -86,13 +87,16 @@ One branch and one tag series per Pimcore line; the version is the line: `^10.6`
 | GHSA-g7m4-839x-ch6v | otphp | `digits` must be an integer between 1 and 10 (URI, `TOTP::create()`, `HOTP::create()`, `setParameter()`) |
 | GHSA-526c-px8p-72x8 | otphp | `HOTP::verify()` bounds its window at `PHP_INT_MAX - 1` without integer overflow and returns `false` for an exhausted counter; a window of `PHP_INT_MIN` is rejected |
 | PD-2026-009 (no CVE, hardening) | otphp | OTP generation rejects a negative input instead of exhausting memory (TOTP timestamp before an `epoch` from a URI, negative HOTP counter); `TOTP::verify()` returns `false` for a timestamp before the epoch and with a window skips slots before the epoch or beyond the integer range (huge `period` from a URI); `algorithm` must be an HMAC digest (`crc32` and similar are rejected on load) |
+| CVE-2025-45769 | php-jwt | `JWT::sign()`, `JWT::encode()` and `JWT::decode()` throw `DomainException` for an HMAC key shorter than the hash output (32, 48, 64 bytes for HS256, HS384, HS512), an RSA key below 2048 bits and an EC key below 256 bits (ES256, ES256K) or 384 bits (ES384) |
 | GHSA-jmh9-6rjq-gjh9 | pimcore | image editor: `jQuery.htmlPrefilter` becomes an identity function (bundle patch), and the editor response carries a Content-Security-Policy (no `unsafe-inline`/`unsafe-eval` for scripts, nonce for the inline config script, hashes for the fixed dialog handlers) so handlers created by HTML parsing are inert (CVE-2020-11022, CVE-2020-11023); run `bin/console assets:install` and `bin/console cache:clear` |
 
 Browser behaviour of the PDF preview headers (CSP and nosniff in the native PDF viewers) is pending a manual check; the tests assert the response headers only.
 
-The pimcore patches are verified on 10.6.9, the otphp patches on 10.0.3. Each patch file starts with a header: `CVE:` and `Advisory:` for a published advisory with a CVE, `Advisory:` alone for the otphp advisories (no CVE assigned) or `ID:` for Portadesign hardening without a public advisory, then `Package:`, `Requires:` where another patch must be applied first, `Verified:` and `Summary:`.
+The pimcore patches are verified on 10.6.9, the otphp patches on 10.0.3, the php-jwt patch on 6.11.1. Each patch file starts with a header: `CVE:` and `Advisory:` for a published advisory with a CVE, `Advisory:` alone for the otphp advisories (no CVE assigned) or `ID:` for Portadesign hardening without a public advisory, then `Package:`, `Requires:` where another patch must be applied first, `Verified:` and `Summary:`.
 
 The otphp advisories have no CVE; Pimcore's two-factor login (`TOTP::create()`, `setLabel()`, `setIssuer()`, `verify()` with a window) behaves as before. Code that loads provisioning URIs now gets `InvalidArgumentException` for `digits` above 10, a `label` query key, a numeric query key, array values and the two reserved parameter names; `TOTP::verify()` returns `false` for a timestamp before the `epoch`.
+
+CVE-2025-45769 is disputed (key lengths are the application's choice); the patch enforces the RFC 7518 minimums anyway. `google/auth` and `google/apiclient` behave as before with Google's 2048-bit keys: service account assertions, self-signed tokens and ID token verification. Code that signs or verifies with a shorter key now gets `DomainException` from `firebase/php-jwt` (`Google\AccessToken\Verify::verifyIdToken()` returns `false`): an HS256 secret below 32 bytes, an RSA key below 2048 bits. Replace the key; there is no switch.
 
 ### Not affected on 10.6.9
 
@@ -130,7 +134,7 @@ Without `vendor/` in CI, copy `vex.openvex.json` into the project and point `TRI
 
 ## Maintain
 
-- `./verify.sh [pimcore-tag] [otphp-tag]` (defaults `v10.6.9`, `v10.0.3`): every patch applies in composer order to the pristine release tarball of its package (needs `gh`); CI runs it on push and weekly.
+- `./verify.sh [pimcore-tag] [otphp-tag] [php-jwt-tag]` (defaults `v10.6.9`, `v10.0.3`, `v6.11.1`): every patch applies in composer order to the pristine release tarball of its package (needs `gh`); CI runs it on push and weekly.
 - New patch: failing test in `tests/` (`tests/ThirdParty/` for a package other than Pimcore), patch with header, entry in `extra.patches` under its package, table row, `./verify.sh`.
 - Status in `advisories.json`; `php bin/build-vex.php` regenerates `vex.openvex.json` and `audit-ignore.json`.
 - Release: `./release.sh <line>.<n> [--dry-run]` on the line branch (`10.6.0` on `10.6`). Needs a clean tree, runs the unit tests and `verify.sh` for every tag in `.github/workflows/verify.yml`, pins patch URLs to the tag, syncs `sha256`, rebuilds the VEX, commits, tags and pushes branch and tag over SSH; fast-forwards `main` when this is the newest line.
@@ -143,7 +147,7 @@ Exploit tests need a host project with a database (dist install omits `tests/`: 
 T="-c vendor/portadesign/pimcore-security-patches/phpunit.xml.dist"; vendor/bin/phpunit $T
 ```
 
-The otphp tests (`tests/ThirdParty`) need no database, only `spomky-labs/otphp` 10.0.3 and PHPUnit 10.5 in the directory they run from; the run above includes them.
+The third-party tests (`tests/ThirdParty`) need no database, only the patched packages and PHPUnit 10.5 in the directory they run from: `spomky-labs/otphp` 10.0.3, and `firebase/php-jwt` 6.11.1 with `google/auth`, `google/apiclient` and `phpseclib/phpseclib` for the php-jwt tests, which skip when their package is missing. The run above includes them.
 
 ```bash
 vendor/bin/phpunit -c vendor/portadesign/pimcore-security-patches/phpunit.thirdparty.xml.dist

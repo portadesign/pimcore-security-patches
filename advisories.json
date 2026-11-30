@@ -5,6 +5,9 @@
         ],
         "spomky-labs/otphp": [
             "10.0.3"
+        ],
+        "firebase/php-jwt": [
+            "6.11.1"
         ]
     },
     "advisories": [
@@ -472,6 +475,16 @@
             "package": "spomky-labs/otphp",
             "patch": "patches/otphp-PD-2026-009-generation-input.patch",
             "reason": "PD-2026-009: no public advisory; spomky-labs/otphp 10.0.3 rejects a negative OTP input instead of exhausting memory (epoch or period taken from a provisioning URI), returns false from TOTP::verify() for a timestamp before the epoch, skips TOTP window slots before the epoch or beyond the integer range and accepts only HMAC digests as algorithm, Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "CVE-2025-45769",
+            "ghsa": "GHSA-2x45-7fc3-mxwq",
+            "pksa": "PKSA-y2cr-5h3j-g3ys",
+            "status": "fixed",
+            "package": "firebase/php-jwt",
+            "patch": "patches/php-jwt-CVE-2025-45769-key-length.patch",
+            "notes": "Disputed CVE (NVD: key lengths are expected to be set by the application); the report names HMAC and RSA key lengths below RFC 7518. Paths on 6.11.1, all closed: JWT::encode() and JWT::sign() signed, and JWT::decode() verified, with an HMAC key of any length (one byte included), an RSA key of any size OpenSSL loads (1024 bits) and an EC key on any curve (ES256 on a 112-bit curve). JWT::sign() and the verification behind JWT::decode() now throw DomainException for an HMAC key shorter than the hash output (32, 48, 64 bytes for HS256, HS384, HS512; RFC 7518 section 3.2), an RSA key below 2048 bits (section 3.3) and an EC key below 256 bits for ES256 and ES256K or 384 bits for ES384 (section 3.4). The size is read from the key OpenSSL loaded, so PEM strings, key objects, X.509 certificates and keys from JWK::parseKeySet() or CachedKeySet are covered. Not changed: EdDSA (fixed key size), keys of the required size, the entropy of an HMAC secret, an EC key on a larger curve than the algorithm names. google/auth 1.44.0 and google/apiclient 2.19.4 keep working with 2048-bit keys (service account assertion, self-signed token, ID token verification); a weak verification key raises DomainException in Google\\Auth\\AccessToken::verify() and makes Google\\AccessToken\\Verify::verifyIdToken() return false. See tests/ThirdParty/PhpJwtKeyLengthTest.php and tests/ThirdParty/PhpJwtGoogleClientsTest.php.",
+            "reason": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches"
         }
     ]
 }

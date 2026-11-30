@@ -1,6 +1,6 @@
 {
     "name": "portadesign/pimcore-security-patches",
-    "description": "Security patches for pimcore/pimcore 10.6.x and its dependency spomky-labs/otphp 10.0.3 against published advisories, applied automatically on composer require, install and update",
+    "description": "Security patches for pimcore/pimcore 10.6.x, its dependency spomky-labs/otphp 10.0.3 and firebase/php-jwt 6.11.1 against published advisories, applied automatically on composer require, install and update",
     "type": "composer-plugin",
     "license": "GPL-3.0-or-later",
     "authors": [
@@ -21,6 +21,7 @@
         "phpunit/phpunit": "^10.5"
     },
     "conflict": {
+        "firebase/php-jwt": "<6.11.1 || >6.11.1",
         "phpoffice/phpspreadsheet": "<1.30.7",
         "pimcore/pimcore": "<10.6.9 || >=10.7",
         "spomky-labs/otphp": "<10.0.3 || >10.0.3",
@@ -272,6 +273,13 @@
                     "description": "PD-2026-009: negative OTP input rejected, TOTP::verify() returns false before the epoch, TOTP window slots before the epoch or beyond the integer range skipped, algorithm limited to HMAC digests (hardening, no public advisory)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.1/patches/otphp-PD-2026-009-generation-input.patch",
                     "sha256": "0d7948e13fa95813efbeae2cbf8b1808fa40a795da13dcf5a9a5bcf8d6fe37fb"
+                }
+            ],
+            "firebase/php-jwt": [
+                {
+                    "description": "CVE-2025-45769: signing and verification refuse an HMAC key shorter than the hash output, an RSA key below 2048 bits and an EC key on a curve smaller than the algorithm names",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.1/patches/php-jwt-CVE-2025-45769-key-length.patch",
+                    "sha256": "99191810493bd0c0f13956d4aad3af2457843e0da697b83c2f8fba442ee955f4"
                 }
             ]
         }

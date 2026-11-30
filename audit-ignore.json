@@ -23,6 +23,7 @@
                 "CVE-2026-58401": "CVE-2026-58401 not affected: pimcore/pimcore 10.6.9 has no Authentication::safelyUnserialize()",
                 "GHSA-2jx3-65f3-xr8r": "GHSA-2jx3-65f3-xr8r fixed by portadesign/pimcore-security-patches",
                 "GHSA-2mhj-fhvg-v428": "CVE-2026-55072 fixed by portadesign/pimcore-security-patches",
+                "GHSA-2x45-7fc3-mxwq": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches",
                 "GHSA-36fc-7wjg-mfvj": "CVE-2026-45162 fixed by portadesign/pimcore-security-patches",
                 "GHSA-3qpq-6w89-f7mx": "CVE-2024-25625 fixed by portadesign/pimcore-security-patches",
                 "GHSA-46p3-pxr2-m4j9": "CVE-2026-58401 not affected: pimcore/pimcore 10.6.9 has no Authentication::safelyUnserialize()",
@@ -53,6 +54,7 @@
                 "PKSA-t85t-2sdq-9qvz": "GHSA-526c-px8p-72x8 fixed by portadesign/pimcore-security-patches",
                 "PKSA-v5bg-33q7-q8zj": "CVE-2026-45703 fixed by portadesign/pimcore-security-patches",
                 "PKSA-vd5r-2gyh-m6cc": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
+                "PKSA-y2cr-5h3j-g3ys": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches",
                 "PKSA-y4yc-6g1b-qfqz": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches"
             }
         },
@@ -80,6 +82,7 @@
                     "CVE-2026-58401": "CVE-2026-58401 not affected: pimcore/pimcore 10.6.9 has no Authentication::safelyUnserialize()",
                     "GHSA-2jx3-65f3-xr8r": "GHSA-2jx3-65f3-xr8r fixed by portadesign/pimcore-security-patches",
                     "GHSA-2mhj-fhvg-v428": "CVE-2026-55072 fixed by portadesign/pimcore-security-patches",
+                    "GHSA-2x45-7fc3-mxwq": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches",
                     "GHSA-36fc-7wjg-mfvj": "CVE-2026-45162 fixed by portadesign/pimcore-security-patches",
                     "GHSA-3qpq-6w89-f7mx": "CVE-2024-25625 fixed by portadesign/pimcore-security-patches",
                     "GHSA-46p3-pxr2-m4j9": "CVE-2026-58401 not affected: pimcore/pimcore 10.6.9 has no Authentication::safelyUnserialize()",
@@ -110,6 +113,7 @@
                     "PKSA-t85t-2sdq-9qvz": "GHSA-526c-px8p-72x8 fixed by portadesign/pimcore-security-patches",
                     "PKSA-v5bg-33q7-q8zj": "CVE-2026-45703 fixed by portadesign/pimcore-security-patches",
                     "PKSA-vd5r-2gyh-m6cc": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
+                    "PKSA-y2cr-5h3j-g3ys": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches",
                     "PKSA-y4yc-6g1b-qfqz": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches"
                 }
             }
