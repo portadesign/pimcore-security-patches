@@ -31,6 +31,37 @@ final class OtphpMovingFactorTest extends \PHPUnit\Framework\TestCase
         ));
     }
 
+    /**
+     * @return array<string, array{list<int|string|null>}>
+     */
+    public static function verifyBeforeTheEpochProvider(): array
+    {
+        return [
+            'without a window' => [['000000', 1000]],
+            'with a window' => [['000000', 1000, 1]],
+        ];
+    }
+
+    /**
+     * @param list<int|string|null> $arguments
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('verifyBeforeTheEpochProvider')]
+    public function testVerifyingATimestampBeforeTheEpochReturnsFalse(array $arguments): void
+    {
+        $this->assertSame(['returned' => false], $this->callOnProvisionedOtp(
+            uri: 'otpauth://totp/Alice?secret=' . self::SECRET . '&epoch=2000',
+            method: 'verify',
+            arguments: $arguments,
+        ));
+    }
+
+    public function testControlCodeAtExactlyTheEpochIsAccepted(): void
+    {
+        $otp = \OTPHP\Factory::loadFromProvisioningUri('otpauth://totp/Alice?secret=' . self::SECRET . '&epoch=2000');
+
+        $this->assertTrue($otp->verify('755224', 2000));
+    }
+
     public function testWindowSlotBeforeTheEpochIsSkipped(): void
     {
         $this->assertSame(['returned' => false], $this->callOnProvisionedOtp(

@@ -45,6 +45,14 @@ final class OtphpProvisioningUriParametersTest extends \PHPUnit\Framework\TestCa
                 'otpauth://hotp/Alice?secret=' . self::SECRET . '&image[]=a',
                 'Not a valid OTP provisioning URI',
             ],
+            'numeric query key' => [
+                'otpauth://totp/Alice?secret=' . self::SECRET . '&123=abc',
+                'Not a valid OTP provisioning URI',
+            ],
+            'numeric query key zero' => [
+                'otpauth://totp/Alice?secret=' . self::SECRET . '&0=abc',
+                'Not a valid OTP provisioning URI',
+            ],
         ];
     }
 
@@ -55,13 +63,6 @@ final class OtphpProvisioningUriParametersTest extends \PHPUnit\Framework\TestCa
         $this->expectExceptionMessage($message);
 
         \OTPHP\Factory::loadFromProvisioningUri($uri);
-    }
-
-    public function testNumericQueryKeyIsLoadedAsCustomParameter(): void
-    {
-        $otp = \OTPHP\Factory::loadFromProvisioningUri('otpauth://totp/Alice?secret=' . self::SECRET . '&5=1');
-
-        $this->assertSame('1', $otp->getParameter('5'));
     }
 
     /**

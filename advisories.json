@@ -442,7 +442,7 @@
             "status": "fixed",
             "package": "spomky-labs/otphp",
             "patch": "patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch",
-            "notes": "No CVE assigned. Paths on 10.0.3, all closed: a parameters key replaced the whole parameter store (secret and every validated value, including an unvalidated label or digits); issuer_included_as_parameter made every later call fail with TypeError; a label query key replaced the label taken from the path; array values (secret[], issuer[], algorithm[]) and numeric keys raised TypeError inside Factory::loadFromProvisioningUri(). OTP::setParameter() no longer uses property_exists(): label and issuer are routed by name after their validation callbacks and the two internal names are rejected. The factory accepts only string query values and no label key, so a URI either loads or fails with InvalidArgumentException. 10.0.3 has no clock property. issuer stays a query parameter, custom string parameters (image) still load. Nothing in pimcore/pimcore 10.6.9 or scheb/2fa-google-authenticator calls Factory::loadFromProvisioningUri(); the status does not depend on that. See tests/ThirdParty/OtphpProvisioningUriParametersTest.php.",
+            "notes": "No CVE assigned. Paths on 10.0.3, all closed: a parameters key replaced the whole parameter store (secret and every validated value, including an unvalidated label or digits); issuer_included_as_parameter made every later call fail with TypeError when the path carries an issuer and the query has no issuer parameter (otpauth://totp/Ex:Alice?...; otherwise Factory::populateOTP() overwrites the flag); a label query key replaced the label taken from the path; array values (secret[], issuer[], algorithm[]) and numeric keys raised TypeError inside Factory::loadFromProvisioningUri(). OTP::setParameter() no longer uses property_exists(): label and issuer are routed by name after their validation callbacks and the two internal names are rejected. The factory accepts only string query values, no label key and no numeric key (parse_str() returns it as an int array key), so a URI either loads or fails with InvalidArgumentException. 10.0.3 has no clock property. issuer stays a query parameter, custom string parameters (image) still load. Nothing in pimcore/pimcore 10.6.9 or scheb/2fa-google-authenticator calls Factory::loadFromProvisioningUri(); the status does not depend on that. See tests/ThirdParty/OtphpProvisioningUriParametersTest.php.",
             "reason": "GHSA-2jx3-65f3-xr8r fixed by portadesign/pimcore-security-patches"
         },
         {
@@ -471,7 +471,7 @@
             "status": "hardening",
             "package": "spomky-labs/otphp",
             "patch": "patches/otphp-PD-2026-009-generation-input.patch",
-            "reason": "PD-2026-009: no public advisory; spomky-labs/otphp 10.0.3 rejects a negative OTP input instead of exhausting memory (epoch or period taken from a provisioning URI), skips TOTP window slots before the epoch or beyond the integer range and accepts only HMAC digests as algorithm, Portadesign hardening, not listed in the VEX"
+            "reason": "PD-2026-009: no public advisory; spomky-labs/otphp 10.0.3 rejects a negative OTP input instead of exhausting memory (epoch or period taken from a provisioning URI), returns false from TOTP::verify() for a timestamp before the epoch, skips TOTP window slots before the epoch or beyond the integer range and accepts only HMAC digests as algorithm, Portadesign hardening, not listed in the VEX"
         }
     ]
 }

@@ -20,6 +20,10 @@ final class OtphpDigitsBoundTest extends \PHPUnit\Framework\TestCase
             'value beyond the integer range' => ['99999999999999999999', 'Digits must be at most 10.'],
             'exponent notation' => ['1e2', 'Digits must be an integer.'],
             'non-numeric value that casts to zero' => ['abc', 'Digits must be an integer.'],
+            'zero' => ['0', 'Digits must be at least 1.'],
+            'zeros only' => ['00', 'Digits must be at least 1.'],
+            'trailing newline' => ['6%0A', 'Digits must be an integer.'],
+            'empty value' => ['', 'Digits must be an integer.'],
         ];
     }
 
@@ -32,12 +36,24 @@ final class OtphpDigitsBoundTest extends \PHPUnit\Framework\TestCase
         \OTPHP\Factory::loadFromProvisioningUri('otpauth://totp/Alice?secret=' . self::SECRET . '&digits=' . $digits);
     }
 
-    public function testDigitsPassedToCreateAreBounded(): void
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function rejectedCreateDigitsProvider(): array
+    {
+        return [
+            'above the bound' => [11, 'Digits must be at most 10.'],
+            'zero' => [0, 'Digits must be at least 1.'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('rejectedCreateDigitsProvider')]
+    public function testDigitsPassedToCreateAreBounded(int $digits, string $message): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Digits must be at most 10.');
+        $this->expectExceptionMessage($message);
 
-        \OTPHP\HOTP::create(self::SECRET, 0, 'sha1', 11);
+        \OTPHP\HOTP::create(self::SECRET, 0, 'sha1', $digits);
     }
 
     /**

@@ -113,10 +113,10 @@ PATCH;
 
         $result = $inspector->inspectAll(targets: [
             'vendor/one' => ['installPath' => '/install/one', 'patches' => [$this->localPatch(), $this->localPatch()]],
-            'vendor/two' => ['installPath' => '/install/two', 'patches' => [$this->localPatch()]],
+            'vendor/two' => ['installPath' => '/install/two', 'patches' => [$this->localPatch(), $this->localPatch()]],
         ]);
 
-        self::assertSame(['checked' => 3, 'missing' => ['vendor/two' => 1]], $result);
+        self::assertSame(['checked' => 4, 'missing' => ['vendor/two' => 2]], $result);
     }
 
     public function testNoWarningWhenToolsWork(): void

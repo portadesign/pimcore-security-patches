@@ -7,60 +7,45 @@ namespace Portadesign\PimcoreSecurityPatches\Tests\ThirdParty;
 #[\PHPUnit\Framework\Attributes\Group('GHSA-526c-px8p-72x8')]
 final class OtphpHotpCounterTest extends \PHPUnit\Framework\TestCase
 {
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\OtphpSubprocess;
+
     private const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function lastCounterProvider(): array
-    {
-        return [
-            'largest integer' => ['9223372036854775807'],
-            'decimal beyond the integer range' => ['99999999999999999999'],
-        ];
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('lastCounterProvider')]
-    public function testWrongCodeAtTheLastCounterFromUriIsRejected(string $counter): void
-    {
-        $otp = $this->load(counter: $counter);
-        $wrong = $this->codeMatchingNoCounter(otp: $otp, first: PHP_INT_MAX, last: PHP_INT_MAX);
-
-        $this->assertSame(
-            ['verified' => false, 'counter' => PHP_INT_MAX],
-            ['verified' => $otp->verify($wrong), 'counter' => $otp->getCounter()],
-        );
-    }
-
-    public function testCorrectCodeAtTheLastCounterIsNotAccepted(): void
+    public function testLastCounterFromUriIsExhaustedWithoutAWindow(): void
     {
         $otp = $this->load(counter: (string) PHP_INT_MAX);
 
         $this->assertSame(
-            ['verified' => false, 'counter' => PHP_INT_MAX],
-            ['verified' => $otp->verify($otp->at(PHP_INT_MAX)), 'counter' => $otp->getCounter()],
+            ['wrong' => false, 'correct' => false, 'counter' => PHP_INT_MAX],
+            [
+                'wrong' => $otp->verify($this->codeMatchingNoCounter(otp: $otp, first: PHP_INT_MAX, last: PHP_INT_MAX)),
+                'correct' => $otp->verify($otp->at(PHP_INT_MAX)),
+                'counter' => $otp->getCounter(),
+            ],
         );
     }
 
-    /**
-     * @return array<string, array{int}>
-     */
-    public static function windowReachingTheLimitProvider(): array
+    public function testLastCounterPassedToVerifyIsNotAccepted(): void
     {
-        return [
-            'counter plus window equals the largest integer' => [PHP_INT_MAX - 10],
-            'counter plus window exceeds the largest integer' => [PHP_INT_MAX - 5],
-        ];
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('windowReachingTheLimitProvider')]
-    public function testWrongCodeWithAWindowReachingTheIntegerLimitIsRejected(int $counter): void
-    {
-        $otp = $this->load(counter: (string) $counter);
-        $wrong = $this->codeMatchingNoCounter(otp: $otp, first: $counter, last: PHP_INT_MAX);
+        $otp = $this->load(counter: '0');
 
         $this->assertSame(
-            ['verified' => false, 'counter' => $counter],
+            ['wrong' => false, 'correct' => false, 'counter' => 0],
+            [
+                'wrong' => $otp->verify($this->codeMatchingNoCounter(otp: $otp, first: PHP_INT_MAX, last: PHP_INT_MAX), PHP_INT_MAX),
+                'correct' => $otp->verify($otp->at(PHP_INT_MAX), PHP_INT_MAX),
+                'counter' => $otp->getCounter(),
+            ],
+        );
+    }
+
+    public function testWrongCodeWithAWindowEndingAtTheLargestIntegerIsRejected(): void
+    {
+        $otp = $this->load(counter: (string) (PHP_INT_MAX - 10));
+        $wrong = $this->codeMatchingNoCounter(otp: $otp, first: PHP_INT_MAX - 10, last: PHP_INT_MAX);
+
+        $this->assertSame(
+            ['verified' => false, 'counter' => PHP_INT_MAX - 10],
             ['verified' => $otp->verify($wrong, null, 10), 'counter' => $otp->getCounter()],
         );
     }
@@ -115,6 +100,24 @@ final class OtphpHotpCounterTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(
             ['verified' => false, 'counter' => 0],
             ['verified' => $otp->verify('969429', 0, 2), 'counter' => $otp->getCounter()],
+        );
+    }
+
+    public function testControlVerifyWithoutAWindowChecksOnlyTheCurrentCounter(): void
+    {
+        $otp = \OTPHP\HOTP::create(self::SECRET);
+
+        $this->assertSame(
+            ['accepted' => true, 'counter' => 1],
+            ['accepted' => $otp->verify('755224'), 'counter' => $otp->getCounter()],
+        );
+        $this->assertSame(
+            ['returned' => false],
+            $this->callOnProvisionedOtp(
+                uri: 'otpauth://hotp/Alice?secret=' . self::SECRET,
+                method: 'verify',
+                arguments: ['000000'],
+            ),
         );
     }
 

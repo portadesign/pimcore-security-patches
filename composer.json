@@ -254,9 +254,9 @@
             ],
             "spomky-labs/otphp": [
                 {
-                    "description": "GHSA-2jx3-65f3-xr8r: provisioning URI keys no longer write object properties; setParameter() rejects the internal names, the factory accepts only string values and no label key",
+                    "description": "GHSA-2jx3-65f3-xr8r: provisioning URI keys no longer write object properties; setParameter() rejects the internal names, the factory accepts only string values, no label key and no numeric key",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch",
-                    "sha256": "4e6e87ab1fbf56155f7c320c13baa9fe1aeb639df5ff8690f1c625119ed828c0"
+                    "sha256": "106c5d75a800399592fde5433d3f73fa4a8e148e184d52f39d442d1c3a8383f4"
                 },
                 {
                     "description": "GHSA-g7m4-839x-ch6v: digits must be an integer between 1 and 10",
@@ -269,9 +269,9 @@
                     "sha256": "164b132e960cf803478a3cb97a27ec7c5b27486cf91aed3a54ce768d4081466b"
                 },
                 {
-                    "description": "PD-2026-009: negative OTP input rejected, TOTP window slots before the epoch or beyond the integer range skipped, algorithm limited to HMAC digests (hardening, no public advisory)",
+                    "description": "PD-2026-009: negative OTP input rejected, TOTP::verify() returns false before the epoch, TOTP window slots before the epoch or beyond the integer range skipped, algorithm limited to HMAC digests (hardening, no public advisory)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.0/patches/otphp-PD-2026-009-generation-input.patch",
-                    "sha256": "ca5abe28944a4734242227e17c8ddf577ebfde6b0d1cb9238d0b5865c08cf5a9"
+                    "sha256": "0d7948e13fa95813efbeae2cbf8b1808fa40a795da13dcf5a9a5bcf8d6fe37fb"
                 }
             ]
         }
