@@ -7,8 +7,6 @@ namespace Portadesign\PimcoreSecurityPatches\Tests\ThirdParty;
 #[\PHPUnit\Framework\Attributes\Group('GHSA-526c-px8p-72x8')]
 final class OtphpHotpCounterTest extends \PHPUnit\Framework\TestCase
 {
-    use \Portadesign\PimcoreSecurityPatches\Tests\Support\OtphpSubprocess;
-
     private const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
     public function testLastCounterFromUriIsExhaustedWithoutAWindow(): void
@@ -32,8 +30,8 @@ final class OtphpHotpCounterTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(
             ['wrong' => false, 'correct' => false, 'counter' => 0],
             [
-                'wrong' => $otp->verify($this->codeMatchingNoCounter(otp: $otp, first: PHP_INT_MAX, last: PHP_INT_MAX), PHP_INT_MAX),
-                'correct' => $otp->verify($otp->at(PHP_INT_MAX), PHP_INT_MAX),
+                'wrong' => $otp->verify($this->codeMatchingNoCounter(otp: $otp, first: PHP_INT_MAX, last: PHP_INT_MAX), counter: PHP_INT_MAX),
+                'correct' => $otp->verify($otp->at(PHP_INT_MAX), counter: PHP_INT_MAX),
                 'counter' => $otp->getCounter(),
             ],
         );
@@ -106,18 +104,15 @@ final class OtphpHotpCounterTest extends \PHPUnit\Framework\TestCase
     public function testControlVerifyWithoutAWindowChecksOnlyTheCurrentCounter(): void
     {
         $otp = \OTPHP\HOTP::create(self::SECRET);
+        $behind = \OTPHP\HOTP::create(self::SECRET);
 
         $this->assertSame(
             ['accepted' => true, 'counter' => 1],
             ['accepted' => $otp->verify('755224'), 'counter' => $otp->getCounter()],
         );
         $this->assertSame(
-            ['returned' => false],
-            $this->callOnProvisionedOtp(
-                uri: 'otpauth://hotp/Alice?secret=' . self::SECRET,
-                method: 'verify',
-                arguments: ['000000'],
-            ),
+            ['accepted' => false, 'counter' => 0],
+            ['accepted' => $behind->verify('287082'), 'counter' => $behind->getCounter()],
         );
     }
 
