@@ -1,0 +1,186 @@
+ID: PD-2026-013 (no public advisory, Portadesign hardening)
+Package: pimcore/pimcore
+Verified: 11.5.4, 11.5.14.1
+Summary: XLIFF export skips elements the user may not view, ids that do not resolve and data objects whose source language is outside the user's lView languages. An XLIFF import step needs publish on a published element (save on an unpublished document or data object), properties, settings or rename when the file carries property, page settings or key attributes, and lEdit for the target language of a data object; a refused step returns 403 and leaves the element unchanged. Export, download and import ids must match [a-z0-9]+ (400 otherwise) and the files are bound to the requesting user (<userId>_<id>.xliff), so ids cannot reach other paths or another user's files; an import step for an upload id the user does not own answers 404.
+
+diff --git a/bundles/XliffBundle/src/Controller/XliffTranslationController.php b/bundles/XliffBundle/src/Controller/XliffTranslationController.php
+index 7cfba44..4ea5344 100644
+--- a/bundles/XliffBundle/src/Controller/XliffTranslationController.php
++++ b/bundles/XliffBundle/src/Controller/XliffTranslationController.php
+@@ -17,6 +17,8 @@ declare(strict_types=1);
+ namespace Pimcore\Bundle\XliffBundle\Controller;
+ 
+ use Exception;
++use Pimcore\Bundle\XliffBundle\AttributeSet\Attribute;
++use Pimcore\Bundle\XliffBundle\AttributeSet\AttributeSet;
+ use Pimcore\Bundle\XliffBundle\ExportService\Exporter\ExporterInterface;
+ use Pimcore\Bundle\XliffBundle\ExportService\ExportServiceInterface;
+ use Pimcore\Bundle\XliffBundle\ImportDataExtractor\ImportDataExtractorInterface;
+@@ -25,11 +27,16 @@ use Pimcore\Bundle\XliffBundle\TranslationItemCollection\TranslationItemCollecti
+ use Pimcore\Controller\Traits\JsonHelperTrait;
+ use Pimcore\Controller\UserAwareController;
+ use Pimcore\Logger;
++use Pimcore\Model\DataObject;
++use Pimcore\Model\Document;
+ use Pimcore\Model\Element;
++use Pimcore\Tool;
+ use Symfony\Component\HttpFoundation\BinaryFileResponse;
+ use Symfony\Component\HttpFoundation\JsonResponse;
+ use Symfony\Component\HttpFoundation\Request;
+ use Symfony\Component\HttpFoundation\ResponseHeaderBag;
++use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
++use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+ use Symfony\Component\Routing\Annotation\Route;
+ 
+ /**
+@@ -49,7 +56,7 @@ class XliffTranslationController extends UserAwareController
+     {
+         $this->checkPermission('xliff_import_export');
+ 
+-        $id = $request->request->getString('id');
++        $id = $this->getUserFileId($request->request->getString('id'));
+         $data = $this->decodeJson($request->request->getString('data'));
+         $source = $request->request->getString('source');
+         $target = $request->request->getString('target');
+@@ -57,7 +64,19 @@ class XliffTranslationController extends UserAwareController
+         $translationItems = new TranslationItemCollection();
+ 
+         foreach ($data as $el) {
+-            $element = Element\Service::getElementById($el['type'], $el['id']);
++            if (!is_array($el) || !is_string($el['type'] ?? null) || !is_numeric($el['id'] ?? null)) {
++                continue;
++            }
++
++            $element = Element\Service::getElementById($el['type'], (int) $el['id']);
++            if (!$element instanceof Element\ElementInterface || !$element->isAllowed('view', $this->getPimcoreUser())) {
++                continue;
++            }
++
++            if ($element instanceof DataObject\Concrete && !$this->isLanguageAllowed($element, 'lView', $source)) {
++                continue;
++            }
++
+             $translationItems->addPimcoreElement($element);
+         }
+ 
+@@ -77,7 +96,7 @@ class XliffTranslationController extends UserAwareController
+     {
+         $this->checkPermission('xliff_import_export');
+ 
+-        $id = $request->query->getString('id');
++        $id = $this->getUserFileId($request->query->getString('id'));
+         $exportFile = $exportService->getTranslationExporter()->getExportFilePath($id);
+ 
+         $response = new BinaryFileResponse($exportFile);
+@@ -99,10 +118,11 @@ class XliffTranslationController extends UserAwareController
+ 
+         $jobs = [];
+         $id = uniqid();
+-        $importFile = $importDataExtractor->getImportFilePath($id);
++        $fileId = $this->getUserFileId($id);
++        $importFile = $importDataExtractor->getImportFilePath($fileId);
+         copy($_FILES['file']['tmp_name'], $importFile);
+ 
+-        $steps = $importDataExtractor->countSteps($id);
++        $steps = $importDataExtractor->countSteps($fileId);
+ 
+         for ($i = 0; $i < $steps; $i++) {
+             $jobs[] = [[
+@@ -136,16 +156,23 @@ class XliffTranslationController extends UserAwareController
+     {
+         $this->checkPermission('xliff_import_export');
+ 
+-        $id = $request->request->getString('id');
++        $id = $this->getUserFileId($request->request->getString('id'));
+         $step = $request->request->getInt('step');
+ 
++        if (!is_file($importDataExtractor->getImportFilePath($id))) {
++            throw $this->createNotFoundException('Import file not found');
++        }
++
+         try {
+             $attributeSet = $importDataExtractor->extractElement($id, $step);
+             if ($attributeSet) {
++                $this->assertImportAllowed($attributeSet);
+                 $importerService->import($attributeSet);
+             } else {
+                 Logger::warning(sprintf('Could not resolve element %s', $id));
+             }
++        } catch (AccessDeniedHttpException $e) {
++            throw $e;
+         } catch (Exception $e) {
+             Logger::err($e->getMessage());
+ 
+@@ -159,4 +186,72 @@ class XliffTranslationController extends UserAwareController
+             'success' => true,
+         ]);
+     }
++
++    private function getUserFileId(string $id): string
++    {
++        if (!preg_match('/^[a-z0-9]+$/D', $id)) {
++            throw new BadRequestHttpException('Invalid export ID format');
++        }
++
++        return $this->getPimcoreUser()?->getId() . '_' . $id;
++    }
++
++    private function assertImportAllowed(AttributeSet $attributeSet): void
++    {
++        $element = $attributeSet->getTranslationItem()->getElement();
++        if (!$element instanceof Element\ElementInterface) {
++            return;
++        }
++
++        $user = $this->getPimcoreUser();
++        $published = !($element instanceof Document || $element instanceof DataObject\Concrete) || $element->isPublished();
++        $permissions = [$published ? 'publish' : 'save'];
++
++        foreach ($attributeSet->getAttributes() as $attribute) {
++            $permissions[] = match ($attribute->getType()) {
++                Attribute::TYPE_PROPERTY => 'properties',
++                Attribute::TYPE_SETTINGS => 'settings',
++                Attribute::TYPE_ELEMENT_KEY => 'rename',
++                default => $permissions[0],
++            };
++        }
++
++        foreach (array_unique($permissions) as $permission) {
++            if (!$element->isAllowed($permission, $user)) {
++                throw $this->createAccessDeniedHttpException(sprintf('Missing "%s" permission', $permission));
++            }
++        }
++
++        if ($element instanceof DataObject\Concrete) {
++            foreach ($attributeSet->getTargetLanguages() as $targetLanguage) {
++                if (!$this->isLanguageAllowed($element, 'lEdit', $targetLanguage)) {
++                    throw $this->createAccessDeniedHttpException(sprintf('Missing "lEdit" permission for %s', $targetLanguage));
++                }
++            }
++        }
++    }
++
++    private function isLanguageAllowed(DataObject\Concrete $object, string $permission, string $language): bool
++    {
++        $user = $this->getPimcoreUser();
++        if (!$user) {
++            return false;
++        }
++
++        if ($user->isAdmin()) {
++            return true;
++        }
++
++        $allowedLanguages = DataObject\Service::getLanguagePermissions($object, $user, $permission);
++        if ($allowedLanguages === null) {
++            return true;
++        }
++
++        $locale = str_replace('-', '_', $language);
++        if (!Tool::isValidLanguage($locale)) {
++            $locale = (string) \Locale::getPrimaryLanguage($locale);
++        }
++
++        return isset($allowedLanguages[$locale]);
++    }
+ }

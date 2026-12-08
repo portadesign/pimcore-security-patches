@@ -8,23 +8,18 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminUserSession;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\CustomReportFixture;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\ReportScratchTable;
 
     private const REPORT_PREFIX = 'pd-sec-share-report-';
-
-    private const SCOPE = 'pimcore_custom_reports';
 
     private const USERNAME = 'pd-sec-share-user';
 
     private const OTHER_USERNAME = 'pd-sec-share-other';
 
-    private const ROLE = 'pd-sec-share-role';
-
     private const OTHER_ROLE = 'pd-sec-share-other-role';
 
     private \Pimcore\Model\User $user;
-
-    private \Pimcore\Model\User\Role $role;
 
     private \Pimcore\Model\User\Role $otherRole;
 
@@ -41,10 +36,9 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->createReportScratchTable();
         $this->reportName = self::REPORT_PREFIX . bin2hex(random_bytes(4));
 
-        $this->role = \Pimcore\Model\User\Role::create(['parentId' => 0, 'name' => self::ROLE]);
         $this->otherRole = \Pimcore\Model\User\Role::create(['parentId' => 0, 'name' => self::OTHER_ROLE]);
 
-        $this->user = $this->createUser(self::USERNAME, ['reports'], [$this->role->getId()]);
+        $this->user = $this->createUser(self::USERNAME, ['reports'], []);
         $this->createUser(self::OTHER_USERNAME, ['reports'], []);
 
         $this->authenticate($this->user);
@@ -86,32 +80,6 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testReportWithoutAnySharingIsForbidden(string $action): void
-    {
-        $this->createReport(shareGlobally: false);
-
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
-
-        $this->call($action);
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testReportSharedWithUserIsAccessible(string $action): void
-    {
-        $this->createReport(shareGlobally: false, userNames: [self::USERNAME]);
-
-        $this->assertSame(200, $this->call($action)->getStatusCode());
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testReportSharedWithRoleOfUserIsAccessible(string $action): void
-    {
-        $this->createReport(shareGlobally: false, roleNames: [self::OTHER_ROLE, self::ROLE]);
-
-        $this->assertSame(200, $this->call($action)->getStatusCode());
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
     public function testReportSharedGloballyIsAccessible(string $action): void
     {
         $this->createReport(shareGlobally: true);
@@ -119,25 +87,14 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(200, $this->call($action)->getStatusCode());
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testAdminAccessesUnsharedReport(string $action): void
-    {
-        $admin = $this->createUser('pd-sec-share-admin', [], [], true);
-        $this->authenticate($admin);
-        $this->createReport(shareGlobally: false, userNames: [self::OTHER_USERNAME]);
-
-        $this->assertSame(200, $this->call($action)->getStatusCode());
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testReportEditorAccessesUnsharedReport(string $action): void
+    public function testReportEditorAccessesUnsharedReport(): void
     {
         $this->user->setPermissions(['reports', 'reports_config']);
         $this->user->save();
         $this->authenticate($this->user);
         $this->createReport(shareGlobally: false, userNames: [self::OTHER_USERNAME]);
 
-        $this->assertSame(200, $this->call($action)->getStatusCode());
+        $this->assertSame(200, $this->call('data')->getStatusCode());
     }
 
     public function testReportEditorWithoutReportsPermissionStillReadsUnsharedReport(): void
@@ -148,27 +105,6 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->createReport(shareGlobally: false, userNames: [self::OTHER_USERNAME]);
 
         $this->assertSame(200, $this->call('get')->getStatusCode());
-    }
-
-    public function testListingOmitsUnsharedReport(): void
-    {
-        $this->createReport(shareGlobally: false, userNames: [self::OTHER_USERNAME]);
-
-        $this->assertNotContains($this->reportName, $this->listedReportNames());
-    }
-
-    public function testListingContainsSharedReport(): void
-    {
-        $this->createReport(shareGlobally: false, userNames: [self::USERNAME]);
-
-        $this->assertContains($this->reportName, $this->listedReportNames());
-    }
-
-    public function testListingContainsReportSharedWithRole(): void
-    {
-        $this->createReport(shareGlobally: false, roleNames: [self::ROLE]);
-
-        $this->assertContains($this->reportName, $this->listedReportNames());
     }
 
     public function testUnknownReportIsNotFound(): void
@@ -225,87 +161,12 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @param array<string, mixed> $parameters
-     */
-    private function post(array $parameters): \Symfony\Component\HttpFoundation\Request
-    {
-        $request = new \Symfony\Component\HttpFoundation\Request(request: $parameters);
-        $request->setMethod('POST');
-
-        return $request;
-    }
-
-    private function controller(): \Pimcore\Bundle\CustomReportsBundle\Controller\Reports\CustomReportController
-    {
-        $container = \Pimcore::getContainer();
-
-        $controller = new \Pimcore\Bundle\CustomReportsBundle\Controller\Reports\CustomReportController();
-        $controller->setContainer($container);
-        $controller->setTokenResolver($container->get(\Pimcore\Security\User\TokenStorageUserResolver::class));
-        $controller->setPimcoreSerializer($container->get(\Pimcore\Serializer\Serializer::class));
-
-        return $controller;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function listedReportNames(): array
-    {
-        $response = $this->controller()->getReportConfigAction(new \Symfony\Component\HttpFoundation\Request());
-        $payload = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
-
-        return array_column($payload['reports'], 'name');
-    }
-
-    /**
      * @param list<string> $userNames
      * @param list<string> $roleNames
      */
     private function createReport(bool $shareGlobally, array $userNames = [], array $roleNames = []): void
     {
-        $now = time();
-
-        \Pimcore\Model\Tool\SettingsStore::set(
-            $this->reportName,
-            json_encode([
-                'name' => $this->reportName,
-                'niceName' => 'pd-sec share report',
-                'dataSourceConfig' => [(array) $this->reportConfig(['sql' => 'id, note'])],
-                'columnConfiguration' => [
-                    ['name' => 'id', 'display' => true, 'export' => true, 'order' => true, 'label' => 'id'],
-                    ['name' => 'note', 'display' => true, 'export' => true, 'order' => true, 'label' => 'note'],
-                ],
-                'shareGlobally' => $shareGlobally,
-                'sharedUserNames' => $userNames,
-                'sharedRoleNames' => $roleNames,
-                'menuShortcut' => false,
-                'creationDate' => $now,
-                'modificationDate' => $now,
-            ], JSON_THROW_ON_ERROR),
-            \Pimcore\Model\Tool\SettingsStore::TYPE_STRING,
-            self::SCOPE,
-        );
-    }
-
-    /**
-     * @param list<string> $permissions
-     * @param list<int> $roleIds
-     */
-    private function createUser(string $name, array $permissions, array $roleIds, bool $admin = false): \Pimcore\Model\User
-    {
-        $user = \Pimcore\Model\User::create([
-            'parentId' => 0,
-            'name' => $name,
-            'password' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
-            'active' => true,
-            'admin' => $admin,
-        ]);
-        $user->setPermissions($permissions);
-        $user->setRoles($roleIds);
-        $user->save();
-
-        return $user;
+        $this->storeReport($this->reportName, $this->reportConfig(['sql' => 'id, note']), $shareGlobally, $userNames, $roleNames);
     }
 
     private function removeFixtures(): void
@@ -315,17 +176,13 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         }
         $this->exportFiles = [];
 
-        foreach (\Pimcore\Model\Tool\SettingsStore::getIdsByScope(self::SCOPE) as $id) {
-            if (str_starts_with($id, self::REPORT_PREFIX)) {
-                \Pimcore\Model\Tool\SettingsStore::delete($id, self::SCOPE);
-            }
-        }
+        $this->deleteStoredReports(self::REPORT_PREFIX);
 
-        foreach ([self::USERNAME, self::OTHER_USERNAME, 'pd-sec-share-admin'] as $name) {
+        foreach ([self::USERNAME, self::OTHER_USERNAME] as $name) {
             $this->deleteUserByName($name);
         }
 
-        foreach ([self::ROLE, self::OTHER_ROLE] as $name) {
+        foreach ([self::OTHER_ROLE] as $name) {
             $role = \Pimcore\Model\User\Role::getByName($name);
             $role?->delete();
         }

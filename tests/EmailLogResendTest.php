@@ -11,17 +11,15 @@ final class EmailLogResendTest extends \PHPUnit\Framework\TestCase
 
     private const USERNAME = 'pd-sec-emaillog-user';
 
-    private const RESTRICTED_USERNAME = 'pd-sec-emaillog-restricted-user';
+    private const SAME = "\0same";
 
-    private const PLAIN = 'plain body';
+    private const DOCUMENT_KEY = 'pd-sec-emaillog-doc';
 
     private int $highestLogIdBefore = 0;
 
     private ?\Pimcore\Model\Tool\Email\Log $log = null;
 
     private \Pimcore\Model\User $user;
-
-    private \Pimcore\Model\User $restrictedUser;
 
     /**
      * @var list<array{html: string, text: string, subject: string}>
@@ -37,9 +35,7 @@ final class EmailLogResendTest extends \PHPUnit\Framework\TestCase
         $this->highestLogIdBefore = (int) \Pimcore\Db::get()->fetchOne('SELECT COALESCE(MAX(id), 0) FROM email_log');
 
         $this->deleteUserByName(self::USERNAME);
-        $this->deleteUserByName(self::RESTRICTED_USERNAME);
         $this->user = $this->createUser(self::USERNAME, ['emails']);
-        $this->restrictedUser = $this->createUser(self::RESTRICTED_USERNAME, []);
         $this->authenticate($this->user);
 
         $this->sentMails = [];
@@ -71,7 +67,7 @@ final class EmailLogResendTest extends \PHPUnit\Framework\TestCase
             \Pimcore\Model\Tool\Email\Log::getById($id)?->delete();
         }
         $this->deleteUserByName(self::USERNAME);
-        $this->deleteUserByName(self::RESTRICTED_USERNAME);
+        \Pimcore\Model\Document::getByPath('/' . self::DOCUMENT_KEY)?->delete();
     }
 
     /**
@@ -118,37 +114,43 @@ final class EmailLogResendTest extends \PHPUnit\Framework\TestCase
         );
     }
 
-    public function testControlResendWithoutRecipientOverrideWritesNoNewLogEntry(): void
+    public function testResendOfEntryWithoutStoredTextIsSentHtmlOnly(): void
     {
-        $log = $this->createLog(self::PLAIN);
-        $this->keepLogging = true;
+        $log = $this->createLog('<p>stored html</p>', text: '');
 
-        $this->resend(['id' => $log->getId()]);
-
-        $this->assertCount(1, $this->sentMails);
-        $this->assertSame([$log->getId()], $this->createdLogIds(includeFixture: true));
+        $this->assertSame(200, $this->resend(['id' => $log->getId()])->getStatusCode());
+        $this->assertSame([['html' => '<p>stored html</p>', 'text' => '', 'subject' => '<p>stored html</p>']], $this->sentMails);
     }
 
-    public function testControlUserWithoutEmailsPermissionIsDenied(): void
+    public function testResendOfEntryWithDocumentIdAndNoStoredBodyDoesNotRenderTheDocument(): void
     {
-        $log = $this->createLog(self::PLAIN);
-        $this->authenticate($this->restrictedUser);
+        $document = new \Pimcore\Model\Document\Email();
+        $document->setParentId(1);
+        $document->setKey(self::DOCUMENT_KEY);
+        $document->setPublished(true);
+        $document->setSubject('document subject {{ 7 * 7919 }}');
+        $document->save();
+        $log = $this->createLog('subject', text: '', html: '', documentId: $document->getId());
 
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
-
-        $this->resend(['id' => $log->getId()]);
+        $this->assertSame(200, $this->resend(['id' => $log->getId()])->getStatusCode());
+        $this->assertSame([['html' => '', 'text' => '', 'subject' => 'subject']], $this->sentMails);
     }
 
-    private function createLog(string $payload): \Pimcore\Model\Tool\Email\Log
+    private function createLog(string $payload, string $text = self::SAME, string $html = self::SAME, ?int $documentId = null): \Pimcore\Model\Tool\Email\Log
     {
+        $text = self::SAME === $text ? $payload : $text;
+        $html = self::SAME === $html ? $payload : $html;
         $log = new \Pimcore\Model\Tool\Email\Log();
         $log->setSubject($payload);
         $log->setSentDate(time());
         $log->setFrom('sender@example.test');
         $log->setTo('original-recipient@example.test');
         $log->setParams([]);
-        $log->setBodyHtml($payload);
-        $log->setBodyText($payload);
+        $log->setBodyHtml($html);
+        $log->setBodyText($text);
+        if (null !== $documentId) {
+            $log->setDocumentId($documentId);
+        }
         $log->save();
         $this->log = $log;
 

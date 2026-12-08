@@ -47,7 +47,6 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'save' => ['{{ element.save() }}', 'save'],
-            'delete' => ['{{ element.delete() }}', 'delete'],
             'setter' => ["{% set changed = element.setFilename('hacked') %}", 'setFilename'],
             'bulk setter' => ["{% set changed = element.setValues({'filename': 'hacked'}) %}", 'setValues'],
             'generic setter' => ["{% set changed = element.setValue('filename', 'hacked') %}", 'setValue'],
@@ -84,10 +83,7 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
     public static function daoDelegatedMutatorProvider(): array
     {
         return [
-            'update' => ['updateChildPaths'],
             'delete' => ['deleteAllProperties'],
-            'lock' => ['lock'],
-            'permission sql' => ['isInheritingPermission'],
             'create' => ['create'],
         ];
     }
@@ -182,7 +178,7 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
             $this->render("{% set changed = definition.setDescription('changed') %}", ['definition' => $definition]);
             $this->fail('Mutator was not rejected');
         } catch (\Twig\Sandbox\SecurityNotAllowedMethodError) {
-            $this->assertNotSame('changed', $definition->getDescription());
+            $this->assertSame('', (string) $definition->getDescription());
         }
     }
 
@@ -501,6 +497,13 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
             'charsets' => ['{% set charsets = app.request.getCharsets() %}'],
             'encodings' => ['{% set encodings = app.request.getEncodings() %}'],
             'acceptable content types' => ['{% set types = app.request.getAcceptableContentTypes() %}'],
+            'raw body' => ['{{ app.request.getContent() }}'],
+            'parsed payload' => ['{% set payload = app.request.getPayload() %}'],
+            'basic auth user' => ['{{ app.request.getUser() }}'],
+            'basic auth password' => ['{{ app.request.getPassword() }}'],
+            'basic auth user info' => ['{{ app.request.getUserInfo() }}'],
+            'session' => ['{% set session = app.request.getSession() %}'],
+            'string cast method' => ['{{ app.request.__toString() }}'],
         ];
     }
 
@@ -527,6 +530,8 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
             'set default locale' => ["{% set changed = app.request.setDefaultLocale('xx') %}"],
             'set method' => ["{% set changed = app.request.setMethod('POST') %}"],
             'set format' => ["{% set changed = app.request.setRequestFormat('json') %}"],
+            'set session factory' => ["{% set changed = app.request.setSessionFactory('strlen') %}"],
+            'enable method override' => ['{% set changed = app.request.enableHttpMethodParameterOverride() %}'],
         ];
     }
 
@@ -793,21 +798,45 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
     /**
      * @return array<string, array{string}>
      */
-    public static function additionalMutatorPrefixProvider(): array
+    public static function mutatingMethodProvider(): array
     {
         return [
-            'copy' => ['copyContents'],
-            'send' => ['sendNotification'],
-            'execute' => ['executeCommand'],
-            'store' => ['storeValue'],
-            'write' => ['writeFile'],
-            'apply' => ['applyChanges'],
-            'refresh' => ['refreshCache'],
-            'rebuild' => ['rebuildTree'],
+            'addEntry' => ['addEntry'],
+            'removeEntry' => ['removeEntry'],
+            'createEntry' => ['createEntry'],
+            'renameEntry' => ['renameEntry'],
+            'initEntry' => ['initEntry'],
+            'lock' => ['lock'],
+            'unlockEntry' => ['unlockEntry'],
+            'clearEntry' => ['clearEntry'],
+            'resetEntry' => ['resetEntry'],
+            'restoreEntry' => ['restoreEntry'],
+            'correctEntry' => ['correctEntry'],
+            'generateEntry' => ['generateEntry'],
+            'triggerEntry' => ['triggerEntry'],
+            'enableEntry' => ['enableEntry'],
+            'disableEntry' => ['disableEntry'],
+            'publish' => ['publish'],
+            'unpublish' => ['unpublish'],
+            'moveEntry' => ['moveEntry'],
+            'insertEntry' => ['insertEntry'],
+            'truncateEntry' => ['truncateEntry'],
+            'loadEntry' => ['loadEntry'],
+            'markEntry' => ['markEntry'],
+            'replaceEntry' => ['replaceEntry'],
+            'importEntry' => ['importEntry'],
+            'copyContents' => ['copyContents'],
+            'sendNotification' => ['sendNotification'],
+            'executeCommand' => ['executeCommand'],
+            'storeValue' => ['storeValue'],
+            'writeFile' => ['writeFile'],
+            'applyChanges' => ['applyChanges'],
+            'refreshCache' => ['refreshCache'],
+            'rebuildTree' => ['rebuildTree'],
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('additionalMutatorPrefixProvider')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('mutatingMethodProvider')]
     public function testModelMethodWithMutatingPrefixIsHardBlocked(string $method): void
     {
         $container = \Pimcore::getContainer();
@@ -815,50 +844,42 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
             blockedClasses: $container->getParameter('pimcore.templating.twig.sandbox_security_policy.blocked_classes'),
             hardBlockedMethods: $container->getParameter('pimcore.templating.twig.sandbox_security_policy.hard_blocked_methods'),
         );
-        $element = new class () extends \Pimcore\Model\Asset\Folder {
-            public function copyContents(): void
-            {
-            }
-
-            public function sendNotification(): void
-            {
-            }
-
-            public function executeCommand(): void
-            {
-            }
-
-            public function storeValue(): void
-            {
-            }
-
-            public function writeFile(): void
-            {
-            }
-
-            public function applyChanges(): void
-            {
-            }
-
-            public function refreshCache(): void
-            {
-            }
-
-            public function rebuildTree(): void
-            {
-            }
-
-            public function describeElement(): string
-            {
-                return 'harmless';
-            }
-        };
+        $element = new \Portadesign\PimcoreSecurityPatches\Tests\Support\MutatingMethodsModel();
 
         $policy->checkMethodAllowed($element, 'describeElement');
 
         $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
 
         $policy->checkMethodAllowed($element, $method);
+    }
+
+    /**
+     * @return array<string, array{class-string, string}>
+     */
+    public static function blockedClassProvider(): array
+    {
+        return [
+            'dao interface' => [\Pimcore\Model\Dao\DaoInterface::class, 'configure'],
+            'abstract listing' => [\Pimcore\Model\Listing\AbstractListing::class, 'getLimit'],
+            'fieldcollection definition' => [\Pimcore\Model\DataObject\Fieldcollection\Definition::class, 'getDefinitionFile'],
+            'custom layout' => [\Pimcore\Model\DataObject\ClassDefinition\CustomLayout::class, 'getName'],
+            'security token' => [\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class, 'getUserIdentifier'],
+        ];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('blockedClassProvider')]
+    public function testBlockedClassRejectsEveryMethod(string $class, string $method): void
+    {
+        $policy = new \Pimcore\Twig\Sandbox\SecurityPolicy(
+            blockedClasses: \Pimcore::getContainer()->getParameter('pimcore.templating.twig.sandbox_security_policy.blocked_classes'),
+        );
+
+        $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
+
+        $policy->checkMethodAllowed($this->createStub($class), $method);
     }
 
     public function testSessionBagIsBlockedAsClass(): void

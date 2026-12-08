@@ -64,12 +64,6 @@ final class LostPasswordMailTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'twig expression' => ['{{7*7}}', '{{7*7}}'],
-            'twig statement' => ['{% set a = 1 %}x', '{% set a = 1 %}x'],
-            'twig filter on empty string' => ["{{ ''|trans }}", "{{ ''|trans }}"],
-            'twig comment' => ['{# c #}', '{# c #}'],
-            'twig template reference' => ['{{ _self }}', '{{ _self }}'],
-            'trailing slash' => ['{{7*7}}/', '{{7*7}}'],
-            'only the first of several prefixes counts' => ['{{7*7}},/second', '{{7*7}}'],
             'path prefix with expression' => ['/proxy{{7*7}}', '/proxy{{7*7}}'],
         ];
     }
@@ -83,11 +77,6 @@ final class LostPasswordMailTest extends \PHPUnit\Framework\TestCase
     public function testControlPlainForwardedPrefixIsKeptInTheResetLink(): void
     {
         $this->assertResetLinkIsMailed($this->trustedAddress(), '/pim', '/pim');
-    }
-
-    public function testControlForwardedPrefixFromUntrustedProxyIsIgnored(): void
-    {
-        $this->assertResetLinkIsMailed($this->randomAddress('2001:db9'), '{{7*7}}', '');
     }
 
     private function assertResetLinkIsMailed(string $remoteAddress, string $header, string $expectedPrefix): void

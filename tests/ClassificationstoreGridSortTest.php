@@ -7,6 +7,8 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 #[\PHPUnit\Framework\Attributes\Group('PD-2026-007')]
 final class ClassificationstoreGridSortTest extends \PHPUnit\Framework\TestCase
 {
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\LocalizedObjectFixture;
+
     private \Pimcore\Bundle\AdminBundle\Helper\GridHelperService $service;
 
     private \Pimcore\Model\DataObject\ClassDefinition $class;
@@ -21,18 +23,9 @@ final class ClassificationstoreGridSortTest extends \PHPUnit\Framework\TestCase
     {
         $this->service = new \Pimcore\Bundle\AdminBundle\Helper\GridHelperService(\Pimcore::getContainer()->get('event_dispatcher'));
 
-        $real = null;
-        foreach ((new \Pimcore\Model\DataObject\ClassDefinition\Listing())->load() as $candidate) {
-            if (class_exists('\\Pimcore\\Model\\DataObject\\' . ucfirst($candidate->getName()) . '\\Listing')) {
-                $real = $candidate;
-
-                break;
-            }
-        }
-
-        if (null === $real) {
-            $this->markTestSkipped('The host has no data object class with a generated listing.');
-        }
+        self::createLocalizedClass();
+        $real = \Pimcore\Model\DataObject\ClassDefinition::getByName('PdSecLocalizedHost');
+        \assert($real instanceof \Pimcore\Model\DataObject\ClassDefinition);
 
         $panel = new \Pimcore\Model\DataObject\ClassDefinition\Layout\Panel();
         $panel->setName('pd-sec-panel');

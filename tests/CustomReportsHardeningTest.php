@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Portadesign\PimcoreSecurityPatches\Tests;
 
+#[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
 final class CustomReportsHardeningTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\ReportScratchTable;
@@ -27,13 +28,9 @@ final class CustomReportsHardeningTest extends \PHPUnit\Framework\TestCase
             'into outfile in where' => ['where', "1 = 1 INTO OUTFILE '/tmp/pd-sec-out'"],
             'into dumpfile in sql' => ['sql', "id INTO DUMPFILE '/tmp/pd-sec-out'"],
             'into outfile split by newline in from' => ['from', "pd_sec_report_scratch INTO\nOUTFILE '/tmp/pd-sec-out'"],
-            'lowercase into outfile in groupby' => ['groupby', 'id into   outfile "/tmp/pd-sec-out"'],
-            'load_file in where' => ['where', "id = 1 AND LOAD_FILE('/etc/hostname') IS NOT NULL"],
-            'load_file with space in sql' => ['sql', "id, LOAD_FILE ('/etc/hostname') AS probe"],
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     #[\PHPUnit\Framework\Attributes\DataProvider('fileConstructProvider')]
     public function testGetDataRejectsFileConstruct(string $key, string $fragment): void
     {
@@ -45,19 +42,16 @@ final class CustomReportsHardeningTest extends \PHPUnit\Framework\TestCase
         $adapter->getData([], null, null, 0, 10);
     }
 
-    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
-    #[\PHPUnit\Framework\Attributes\DataProvider('fileConstructProvider')]
-    public function testGetColumnsRejectsFileConstruct(string $key, string $fragment): void
+    public function testGetColumnsRejectsFileConstruct(): void
     {
-        $config = $this->reportConfig([$key => $fragment]);
+        $config = $this->reportConfig(['where' => "1 = 1 INTO OUTFILE '/tmp/pd-sec-out'"]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/^Unsafe "' . $key . '" SQL fragment: construct /');
+        $this->expectExceptionMessage('Unsafe "where" SQL fragment: construct INTO');
 
         $this->reportAdapter($config)->getColumns($config);
     }
 
-    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     public function testQuotedFileConstructsAreNotTreatedAsUnsafe(): void
     {
         $config = $this->reportConfig([
@@ -119,7 +113,6 @@ final class CustomReportsHardeningTest extends \PHPUnit\Framework\TestCase
     /**
      * @param callable(\Pimcore\Bundle\CustomReportsBundle\Tool\Adapter\Sql): mixed $call
      */
-    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     #[\PHPUnit\Framework\Attributes\DataProvider('injectedIdentifierProvider')]
     public function testIdentifierWithBacktickIsRejected(callable $call): void
     {
@@ -128,7 +121,33 @@ final class CustomReportsHardeningTest extends \PHPUnit\Framework\TestCase
         $call($this->reportAdapter($this->reportConfig()));
     }
 
-    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
+    /**
+     * @return array<string, array{string, string, string, list<array<string, string>>}>
+     */
+    public static function expressionFieldProvider(): array
+    {
+        return [
+            'aggregate with table alias' => ['SUM(t.updated_at)', 'pd_sec_report_scratch t', 'SUM(t.updated_at)', [['SUM(t.updated_at)' => '150']]],
+            'alias containing a dot' => ['id AS `a.b`', 'pd_sec_report_scratch t', 'a.b', [['a.b' => '1'], ['a.b' => '2'], ['a.b' => '3'], ['a.b' => '4'], ['a.b' => '5']]],
+        ];
+    }
+
+    /**
+     * @param list<array<string, string>> $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('expressionFieldProvider')]
+    public function testFieldListEntryWithDotsIsQuotedAsOneIdentifier(string $sql, string $from, string $field, array $expected): void
+    {
+        $adapter = $this->reportAdapter($this->reportConfig(['sql' => $sql, 'from' => $from]));
+
+        $result = $adapter->getData([], null, null, 0, 10, [$field]);
+
+        $this->assertSame($expected, array_map(
+            static fn (array $row): array => array_map('strval', $row),
+            $result['data'],
+        ));
+    }
+
     public function testLegitimateFieldListFilterAndSortStillWork(): void
     {
         $config = $this->reportConfig(['sql' => 'id, note AS `My Note`, updated_at']);

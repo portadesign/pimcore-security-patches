@@ -9,6 +9,7 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminUserSession;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AssetFolderFixture;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\WebDavRequest;
 
     private const USERNAME = 'pd-sec-webdav-user';
 
@@ -22,7 +23,7 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
 
     private const GHOST_DATA = 'pd-sec-webdav-ghost-data';
 
-    private const BASE_URI = '/asset/webdav/';
+    private const VIEW_ONLY = ['view' => true, 'list' => true];
 
     private const ALL_RIGHTS = ['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'create' => true, 'delete' => true, 'settings' => true];
 
@@ -62,22 +63,13 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
             'admin' => false,
         ]);
         $this->user->setPermissions(['assets']);
-        $this->grantWorkspace(['view' => true]);
+        $this->grantWorkspace(self::VIEW_ONLY);
     }
 
     protected function tearDown(): void
     {
         $this->authenticate(null);
         $this->removeFixtures();
-    }
-
-    public function testViewOnlyUserCannotRenameWithinFolder(): void
-    {
-        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/renamed.txt');
-
-        $this->assertSame(403, $status);
-        $this->assertFixturesUnchanged();
-        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/renamed.txt'));
     }
 
     public function testViewOnlyUserCannotMoveToAnotherFolder(): void
@@ -87,14 +79,6 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(403, $status);
         $this->assertFixturesUnchanged();
         $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt'));
-    }
-
-    public function testCoreFileDeleteGuardRejectsOverwriteWithoutDeleteRight(): void
-    {
-        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/existing.txt');
-
-        $this->assertSame(403, $status);
-        $this->assertFixturesUnchanged();
     }
 
     public function testViewOnlyUserCannotOverwriteExistingAssetThroughTree(): void
@@ -125,7 +109,7 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
     public function testViewOnlyUserCannotResurrectDeleteLoggedPath(): void
     {
         $ghostId = $this->deleteGhostAsAdmin();
-        $this->grantWorkspace(['view' => true]);
+        $this->grantWorkspace(self::VIEW_ONLY);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
 
@@ -137,7 +121,7 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
 
     public function testUserWithoutDeleteOnSourceCannotMoveOverDeleteLoggedPath(): void
     {
-        $this->deleteGhostAsAdmin();
+        $this->deleteGhostAsUser();
         $this->grantWorkspace(['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'create' => true]);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
@@ -150,8 +134,8 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
     public function testUserWithoutDeleteOnSourceCannotOverwriteExistingAssetAndDestinationSurvives(): void
     {
         $this->grant([
-            $this->workspace($this->folder, self::ALL_RIGHTS),
-            $this->workspace($this->source, ['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'create' => true]),
+            $this->assetWorkspace($this->folder, self::ALL_RIGHTS),
+            $this->assetWorkspace($this->source, ['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'create' => true]),
         ]);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/existing.txt');
@@ -177,8 +161,8 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
     public function testUserWithoutCreateOnDestinationFolderCannotMoveAcrossFolders(): void
     {
         $this->grant([
-            $this->workspace($this->folder, self::ALL_RIGHTS),
-            $this->workspace($this->subfolder, ['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'delete' => true]),
+            $this->assetWorkspace($this->folder, self::ALL_RIGHTS),
+            $this->assetWorkspace($this->subfolder, ['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'delete' => true]),
         ]);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt');
@@ -188,11 +172,41 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt'));
     }
 
-    public function testUserWithoutPublishOnAssetCannotMoveAcrossFolders(): void
+    public function testUserWithSettingsAndCreateOnTargetCanMoveAcrossFoldersWithoutPublishOrRename(): void
     {
         $this->grant([
-            $this->workspace($this->folder, ['view' => true, 'list' => true, 'rename' => true, 'delete' => true]),
-            $this->workspace($this->subfolder, ['view' => true, 'list' => true, 'create' => true]),
+            $this->assetWorkspace($this->folder, ['view' => true, 'list' => true, 'settings' => true]),
+            $this->assetWorkspace($this->subfolder, ['view' => true, 'list' => true, 'create' => true]),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt');
+
+        $this->assertSame(201, $status);
+        $moved = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $moved);
+        $this->assertSame($this->source->getId(), $moved->getId());
+        $this->assertSame(self::SOURCE_DATA, $moved->getData());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/source.txt'));
+    }
+
+    public function testUserWithSettingsAndCreateButWithoutRenameCannotRenameWithinFolder(): void
+    {
+        $this->grant([
+            $this->assetWorkspace($this->folder, ['view' => true, 'list' => true, 'settings' => true, 'create' => true]),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/renamed.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertFixturesUnchanged();
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/renamed.txt'));
+    }
+
+    public function testUserWithSettingsButWithoutCreateOnTargetCannotMoveAcrossFolders(): void
+    {
+        $this->grant([
+            $this->assetWorkspace($this->folder, ['view' => true, 'list' => true, 'settings' => true]),
+            $this->assetWorkspace($this->subfolder, ['view' => true, 'list' => true, 'settings' => true, 'rename' => true, 'publish' => true, 'delete' => true]),
         ]);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt');
@@ -200,6 +214,272 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(403, $status);
         $this->assertSourceUnchanged();
         $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt'));
+    }
+
+    public function testUserWithoutSettingsOnAssetCannotMoveAcrossFolders(): void
+    {
+        $this->grantWorkspace(['view' => true, 'list' => true, 'rename' => true, 'create' => true, 'publish' => true, 'delete' => true]);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertSourceUnchanged();
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt'));
+    }
+
+    public function testUserWithOnlyRenameCanRenameButCannotMoveOrOverwrite(): void
+    {
+        $this->grantWorkspace(['view' => true, 'list' => true, 'rename' => true]);
+
+        $this->assertSame(403, $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt'));
+        $this->assertFixturesUnchanged();
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt'));
+
+        $this->assertSame(403, $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/existing.txt'));
+        $this->assertFixturesUnchanged();
+
+        $this->assertSame(201, $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/renamed.txt'));
+        $renamed = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/renamed.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $renamed);
+        $this->assertSame($this->source->getId(), $renamed->getId());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function lockedOperationProvider(): array
+    {
+        return [
+            'rename' => ['rename'],
+            'move' => ['move'],
+            'overwrite' => ['overwrite'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('lockedOperationProvider')]
+    public function testLockedSourceIsRefusedForEveryOperation(string $operation): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $this->source->setLocked('self');
+        $this->source->save();
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', $this->destinationFor($operation, '/' . self::FOLDER, 'source.txt'));
+
+        $this->assertSame(403, $status);
+        $this->assertFixturesUnchanged();
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/renamed.txt'));
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('lockedOperationProvider')]
+    public function testSourceInheritingALockFromItsParentFolderIsRefusedForEveryOperation(string $operation): void
+    {
+        $locked = $this->createAssetFolder(parentId: $this->folder->getId(), filename: 'locked');
+        $inherited = \Pimcore\Model\Asset::create($locked->getId(), ['filename' => 'inherited.txt', 'data' => 'pd-sec-webdav-inherited']);
+        $neighbour = \Pimcore\Model\Asset::create($locked->getId(), ['filename' => 'existing.txt', 'data' => 'pd-sec-webdav-neighbour']);
+        $locked->setLocked('propagate');
+        $locked->save();
+        $this->grantWorkspace(self::ALL_RIGHTS);
+
+        $status = $this->move(
+            '/' . self::FOLDER . '/locked/inherited.txt',
+            $this->destinationFor($operation, '/' . self::FOLDER . '/locked', 'inherited.txt'),
+        );
+
+        $this->assertSame(403, $status);
+        $survivor = \Pimcore\Model\Asset::getById($inherited->getId(), ['force' => true]);
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $survivor);
+        $this->assertSame('/' . self::FOLDER . '/locked/inherited.txt', $survivor->getRealFullPath());
+        $this->assertSame('pd-sec-webdav-inherited', $survivor->getData());
+        $survivingNeighbour = \Pimcore\Model\Asset::getById($neighbour->getId(), ['force' => true]);
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $survivingNeighbour);
+        $this->assertSame('pd-sec-webdav-neighbour', $survivingNeighbour->getData());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/locked/renamed.txt'));
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/inherited.txt'));
+    }
+
+    public function testLockedDestinationIsNotOverwritten(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $this->existing->setLocked('self');
+        $this->existing->save();
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/existing.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertFixturesUnchanged();
+    }
+
+    /**
+     * @return array<string, array{array<string, bool>, array<string, bool>}>
+     */
+    public static function incompleteOverwriteRightsProvider(): array
+    {
+        $all = ['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'create' => true, 'delete' => true, 'settings' => true];
+
+        return [
+            'no delete on destination' => [$all, [...$all, 'delete' => false]],
+            'no publish on destination' => [$all, [...$all, 'publish' => false]],
+            'no delete on source' => [[...$all, 'delete' => false], $all],
+        ];
+    }
+
+    /**
+     * @param array<string, bool> $sourceRights
+     * @param array<string, bool> $destinationRights
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteOverwriteRightsProvider')]
+    public function testOverwriteMissingOneRequiredRightIsRefusedAndBothAssetsSurvive(array $sourceRights, array $destinationRights): void
+    {
+        $this->grant([
+            $this->assetWorkspace($this->folder, self::ALL_RIGHTS),
+            $this->assetWorkspace($this->source, $sourceRights),
+            $this->assetWorkspace($this->existing, $destinationRights),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/existing.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertFixturesUnchanged();
+    }
+
+    public function testCrossFolderOverwriteWithExactlyTheRequiredRightsKeepsDestinationIdAndRemovesSource(): void
+    {
+        $occupant = \Pimcore\Model\Asset::create($this->subfolder->getId(), ['filename' => 'source.txt', 'data' => 'pd-sec-webdav-occupant']);
+        $this->grant([
+            $this->assetWorkspace($this->folder, ['view' => true, 'list' => true, 'settings' => true, 'delete' => true]),
+            $this->assetWorkspace($this->subfolder, ['view' => true, 'list' => true, 'create' => true, 'delete' => true, 'publish' => true]),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt');
+
+        $this->assertSame(204, $status);
+        $this->assertAssetGone($occupant->getId());
+        $moved = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub/source.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $moved);
+        $this->assertSame($this->source->getId(), $moved->getId());
+        $this->assertSame(self::SOURCE_DATA, $moved->getData());
+    }
+
+    /**
+     * @return array<string, array{array<string, bool>, array<string, bool>}>
+     */
+    public static function incompleteCrossFolderOverwriteRightsProvider(): array
+    {
+        $source = ['view' => true, 'list' => true, 'settings' => true, 'delete' => true];
+        $destination = ['view' => true, 'list' => true, 'create' => true, 'delete' => true, 'publish' => true];
+
+        return [
+            'no delete on destination' => [$source, [...$destination, 'delete' => false]],
+            'no publish on destination' => [$source, [...$destination, 'publish' => false]],
+            'no delete on source' => [[...$source, 'delete' => false], $destination],
+            'no create on destination parent' => [$source, [...$destination, 'create' => false]],
+            'no settings on source' => [[...$source, 'settings' => false], $destination],
+        ];
+    }
+
+    /**
+     * @param array<string, bool> $sourceRights
+     * @param array<string, bool> $destinationRights
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteCrossFolderOverwriteRightsProvider')]
+    public function testCrossFolderOverwriteMissingOneRequiredRightIsRefusedAndBothAssetsSurvive(array $sourceRights, array $destinationRights): void
+    {
+        $occupant = \Pimcore\Model\Asset::create($this->subfolder->getId(), ['filename' => 'source.txt', 'data' => 'pd-sec-webdav-occupant']);
+        $this->grant([
+            $this->assetWorkspace($this->folder, $sourceRights),
+            $this->assetWorkspace($this->subfolder, $destinationRights),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub/source.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertSourceUnchanged();
+        $survivingOccupant = \Pimcore\Model\Asset::getById($occupant->getId(), ['force' => true]);
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $survivingOccupant, 'Destination asset was deleted.');
+        $this->assertSame('pd-sec-webdav-occupant', $survivingOccupant->getData());
+        $this->assertSame('/' . self::FOLDER . '/sub/source.txt', $survivingOccupant->getRealFullPath());
+    }
+
+    public function testFileMovedOntoFolderIsConflictAndFolderSubtreeSurvives(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $child = \Pimcore\Model\Asset::create($this->subfolder->getId(), ['filename' => 'child.txt', 'data' => 'pd-sec-webdav-child']);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub');
+
+        $this->assertSame(409, $status);
+        $this->assertSourceUnchanged();
+        $this->assertInstanceOf(\Pimcore\Model\Asset\Folder::class, \Pimcore\Model\Asset::getById($this->subfolder->getId(), ['force' => true]));
+        $survivingChild = \Pimcore\Model\Asset::getById($child->getId(), ['force' => true]);
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $survivingChild);
+        $this->assertSame('/' . self::FOLDER . '/sub/child.txt', $survivingChild->getRealFullPath());
+        $this->assertSame('pd-sec-webdav-child', $survivingChild->getData());
+    }
+
+    public function testFolderMovedOntoFileIsConflictAndFileSurvives(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+
+        $status = $this->move('/' . self::FOLDER . '/sub', '/' . self::FOLDER . '/existing.txt');
+
+        $this->assertSame(409, $status);
+        $this->assertFixturesUnchanged();
+        $folder = \Pimcore\Model\Asset::getById($this->subfolder->getId(), ['force' => true]);
+        $this->assertInstanceOf(\Pimcore\Model\Asset\Folder::class, $folder);
+        $this->assertSame('/' . self::FOLDER . '/sub', $folder->getRealFullPath());
+    }
+
+    public function testDeleteLogEntryOfAnotherUserIsNotRestored(): void
+    {
+        $ghostId = $this->deleteGhostAsAdmin();
+        $this->grantWorkspace(self::ALL_RIGHTS);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
+
+        $this->assertSame(201, $status);
+        $this->assertAssetGone($ghostId);
+        $result = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/ghost.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $result);
+        $this->assertSame($this->source->getId(), $result->getId());
+        $this->assertSame(self::SOURCE_DATA, $result->getData());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/source.txt'));
+    }
+
+    public function testDeleteLogEntryWithoutUserIsNotRestored(): void
+    {
+        $ghostId = $this->deleteGhostAsAdmin();
+        $log = \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
+        $entry = $log['/' . self::FOLDER . '/ghost.txt'];
+        $log['/' . self::FOLDER . '/ghost.txt'] = ['id' => $entry['id'], 'timestamp' => $entry['timestamp'], 'data' => $entry['data']];
+        \Pimcore\Model\Asset\WebDAV\Service::saveDeleteLog($log);
+        $this->grantWorkspace(self::ALL_RIGHTS);
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
+
+        $this->assertSame(201, $status);
+        $this->assertAssetGone($ghostId);
+        $result = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/ghost.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $result);
+        $this->assertSame($this->source->getId(), $result->getId());
+    }
+
+    public function testDeleteLogEntryOfTheSameUserIsRestoredByTheSaveFlow(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $ghost = $this->createTextAsset('ghost.txt', self::GHOST_DATA);
+
+        $this->assertSame(204, $this->request('DELETE', '/' . self::FOLDER . '/ghost.txt'));
+        $this->assertNull(\Pimcore\Model\Asset::getById($ghost->getId(), ['force' => true]));
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
+
+        $this->assertSame(201, $status);
+        $restored = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/ghost.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $restored);
+        $this->assertSame($ghost->getId(), $restored->getId());
+        $this->assertSame(self::SOURCE_DATA, $restored->getData());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/source.txt'));
     }
 
     public function testUserWithoutRenameCannotRenameWithinFolder(): void
@@ -332,16 +612,9 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertNull(\Pimcore\Model\Asset::getById($this->source->getId(), ['force' => true]));
     }
 
-    public function testControllerRegistersMoveGuardPlugin(): void
-    {
-        $server = $this->createServer();
-
-        $this->assertInstanceOf(\Pimcore\Model\Asset\WebDAV\MoveGuardPlugin::class, $server->getPlugin('pimcore-asset-move-guard'));
-    }
-
     public function testControlRefusedOverwriteOfDeleteLoggedPathLeavesNoTrace(): void
     {
-        $ghostId = $this->deleteGhostAsAdmin();
+        $ghostId = $this->deleteGhostAsUser();
         $this->grantWorkspace(['view' => true, 'list' => true, 'rename' => true, 'publish' => true, 'create' => true]);
 
         $this->assertSame(403, $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt'));
@@ -358,7 +631,7 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/sub');
 
-        $this->assertSame(403, $status);
+        $this->assertContains($status, [403, 409]);
         $this->assertSourceUnchanged();
         $this->assertInstanceOf(\Pimcore\Model\Asset\Folder::class, \Pimcore\Model\Asset::getById($this->subfolder->getId(), ['force' => true]));
         $survivingChild = \Pimcore\Model\Asset::getById($child->getId(), ['force' => true]);
@@ -442,54 +715,30 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         return $this->request('MOVE', $sourcePath, $destinationPath);
     }
 
-    private function createServer(): \Sabre\DAV\Server
+    private function assertAssetGone(int $id): void
     {
-        $controller = new \Pimcore\Bundle\CoreBundle\Controller\WebDavController();
-        $controller->setContainer(\Pimcore::getContainer());
-        $server = (new \ReflectionMethod($controller, 'createServer'))->invoke($controller);
-        \assert($server instanceof \Sabre\DAV\Server);
-
-        return $server;
+        $this->assertNull(\Pimcore\Model\Asset::getById($id, ['force' => true])?->getRealFullPath(), 'Asset ' . $id . ' still exists.');
     }
 
-    private function request(string $method, string $path, ?string $destinationPath = null, bool $unexpectedAsServerError = false, ?\Closure $afterDestinationDeleted = null): int
+    private function destinationFor(string $operation, string $directory, string $name): string
     {
-        $server = method_exists(\Pimcore\Bundle\CoreBundle\Controller\WebDavController::class, 'createServer') ? $this->createServer() : $this->createPlainServer();
-        if (null !== $afterDestinationDeleted) {
-            $server->on('afterUnbind', $afterDestinationDeleted);
-        }
-
-        $baseUri = $server->getBaseUri();
-        $headers = null === $destinationPath ? [] : [
-            'Destination' => $baseUri . ltrim($destinationPath, '/'),
-            'Overwrite' => 'T',
-        ];
-        $request = new \Sabre\HTTP\Request($method, $baseUri . ltrim($path, '/'), $headers);
-        $request->setBaseUrl($baseUri);
-        $response = new \Sabre\HTTP\Response();
-
-        try {
-            $server->invokeMethod($request, $response, false);
-        } catch (\Sabre\DAV\Exception $e) {
-            return $e->getHTTPCode();
-        } catch (\Throwable $e) {
-            if ($unexpectedAsServerError) {
-                return 500;
-            }
-
-            self::fail($method . ' threw ' . get_class($e) . ': ' . $e->getMessage());
-        }
-
-        return $response->getStatus();
+        return match ($operation) {
+            'rename' => $directory . '/renamed.txt',
+            'move' => '/' . self::FOLDER . '/sub/' . $name,
+            'overwrite' => $directory . '/existing.txt',
+        };
     }
 
-    private function createPlainServer(): \Sabre\DAV\Server
+    private function deleteGhostAsUser(): int
     {
-        $tree = new \Pimcore\Model\Asset\WebDAV\Tree(new \Pimcore\Model\Asset\WebDAV\Folder(\Pimcore\Model\Asset::getById(1)));
-        $server = new \Sabre\DAV\Server($tree);
-        $server->setBaseUri(self::BASE_URI);
+        $ghost = $this->createTextAsset('ghost.txt', self::GHOST_DATA);
+        $this->grantWorkspace(self::ALL_RIGHTS);
 
-        return $server;
+        $this->assertSame(204, $this->request('DELETE', '/' . self::FOLDER . '/ghost.txt'));
+        $this->assertArrayHasKey('/' . self::FOLDER . '/ghost.txt', \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
+        $this->assertNull(\Pimcore\Model\Asset::getById($ghost->getId(), ['force' => true]));
+
+        return $ghost->getId();
     }
 
     private function deleteGhostAsAdmin(): int
@@ -544,7 +793,7 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
      */
     private function grantWorkspace(array $rights): void
     {
-        $this->grant([$this->workspace($this->folder, $rights)]);
+        $this->grant([$this->assetWorkspace($this->folder, $rights)]);
     }
 
     /**
@@ -555,21 +804,6 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         $this->user->setWorkspacesAsset($workspaces);
         $this->user->save();
         $this->authenticate($this->user);
-    }
-
-    /**
-     * @param array<string, bool> $rights
-     */
-    private function workspace(\Pimcore\Model\Asset $asset, array $rights): \Pimcore\Model\User\Workspace\Asset
-    {
-        $workspace = new \Pimcore\Model\User\Workspace\Asset();
-        $workspace->setCid($asset->getId());
-        $workspace->setCpath($asset->getRealFullPath());
-        foreach ($rights as $right => $granted) {
-            $workspace->{'set' . ucfirst($right)}($granted);
-        }
-
-        return $workspace;
     }
 
     private function createTextAsset(string $filename, string $data): \Pimcore\Model\Asset
@@ -591,20 +825,9 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
                 try {
                     $this->deleteAssetByPath('/' . self::FOLDER);
                 } finally {
-                    $this->pruneDeleteLog();
+                    $this->pruneDeleteLog('/' . self::FOLDER . '/');
                 }
             }
         }
-    }
-
-    private function pruneDeleteLog(): void
-    {
-        $prefix = '/' . self::FOLDER . '/';
-        $log = array_filter(
-            \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog(),
-            static fn (string|int $path): bool => !str_starts_with((string) $path, $prefix),
-            ARRAY_FILTER_USE_KEY,
-        );
-        \Pimcore\Model\Asset\WebDAV\Service::saveDeleteLog($log);
     }
 }

@@ -1,0 +1,282 @@
+ID: PD-2026-010 (no public advisory, Portadesign hardening)
+Package: pimcore/pimcore
+Verified: 11.5.4, 11.5.14.1
+Summary: Generated class code put class, custom layout and field titles and descriptions into docblocks through a single-pass removal of /**, */ and //, so **// re-formed */ and ended the comment (the class title in var/classes/definition_*.php was not filtered at all). A new DocBlockText::escape() rewrites every */ to *\/ in one pass and continues CR/LF line breaks as docblock lines; it is used for the class title and description (class file and definition file), the custom layout description and every getter, setter and listing filter docblock (Data, CalculatedValue, Table, Classificationstore). Text such as http://x is now kept. Relation allowed classes that are not PHP identifiers are left out of the @return/@param type. Select option enum values and labels escape backslashes as well as single quotes, so a value ending in a backslash cannot end the string literal.
+
+diff --git a/lib/DataObject/ClassBuilder/ClassBuilder.php b/lib/DataObject/ClassBuilder/ClassBuilder.php
+index b18fbd9..ae2f298 100644
+--- a/lib/DataObject/ClassBuilder/ClassBuilder.php
++++ b/lib/DataObject/ClassBuilder/ClassBuilder.php
+@@ -43,11 +43,7 @@ class ClassBuilder implements ClassBuilderInterface
+         $cd .= ' * Variants: '.($classDefinition->getAllowVariants() ? 'yes' : 'no')."\n";
+ 
+         if ($description = $classDefinition->getDescription()) {
+-            $description = str_replace(
+-                ['/**', '*/', '//', "\n"],
+-                ['', '', '', "\n * "],
+-                $description
+-            );
++            $description = DocBlockText::escape($description, ' * ');
+ 
+             $cd .= ' * '.$description."\n";
+         }
+diff --git a/lib/DataObject/ClassBuilder/DocBlockText.php b/lib/DataObject/ClassBuilder/DocBlockText.php
+new file mode 100644
+index 0000000..0238a00
+--- /dev/null
++++ b/lib/DataObject/ClassBuilder/DocBlockText.php
+@@ -0,0 +1,15 @@
++<?php
++declare(strict_types=1);
++
++namespace Pimcore\DataObject\ClassBuilder;
++
++/**
++ * @internal
++ */
++final class DocBlockText
++{
++    public static function escape(string $text, string $linePrefix = '* '): string
++    {
++        return str_replace('*/', '*\/', str_replace(["\r\n", "\r", "\n"], "\n" . $linePrefix, $text));
++    }
++}
+diff --git a/lib/DataObject/ClassBuilder/SelectOptionsEnumBuilder.php b/lib/DataObject/ClassBuilder/SelectOptionsEnumBuilder.php
+index ba5e7d5..e0ce4eb 100644
+--- a/lib/DataObject/ClassBuilder/SelectOptionsEnumBuilder.php
++++ b/lib/DataObject/ClassBuilder/SelectOptionsEnumBuilder.php
+@@ -180,7 +180,7 @@ class SelectOptionsEnumBuilder implements SelectOptionsEnumBuilderInterface
+ 
+     protected function escapeSingleQuote(string $value): string
+     {
+-        return str_replace("'", "\\'", $value);
++        return str_replace(['\\', "'"], ['\\\\', "\\'"], $value);
+     }
+ 
+     protected function generateCaseName(SelectOption $selectOption): string
+diff --git a/models/DataObject/ClassDefinition.php b/models/DataObject/ClassDefinition.php
+index f70b25f..4b9876b 100644
+--- a/models/DataObject/ClassDefinition.php
++++ b/models/DataObject/ClassDefinition.php
+@@ -458,12 +458,11 @@ final class ClassDefinition extends Model\AbstractModel implements ClassDefiniti
+         $cd .= ' * Variants: '.($this->getAllowVariants() ? 'yes' : 'no')."\n";
+ 
+         if ($title = $this->getTitle()) {
+-            $cd .= ' * Title: ' . $title."\n";
++            $cd .= ' * Title: ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($title, ' * ')."\n";
+         }
+ 
+         if ($description = $this->getDescription()) {
+-            $description = str_replace(['/**', '*/', '//'], '', $description);
+-            $description = str_replace("\n", "\n * ", $description);
++            $description = \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($description, ' * ');
+ 
+             $cd .= ' * '.$description."\n";
+         }
+diff --git a/models/DataObject/ClassDefinition/CustomLayout.php b/models/DataObject/ClassDefinition/CustomLayout.php
+index b691d2a..836e592 100644
+--- a/models/DataObject/ClassDefinition/CustomLayout.php
++++ b/models/DataObject/ClassDefinition/CustomLayout.php
+@@ -199,8 +199,7 @@ class CustomLayout extends Model\AbstractModel
+         $cd = '/**' . "\n";
+ 
+         if ($this->getDescription()) {
+-            $description = str_replace(['/**', '*/', '//'], '', $this->getDescription());
+-            $description = str_replace("\n", "\n* ", $description);
++            $description = \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getDescription());
+ 
+             $cd .= '* '.$description."\n";
+         }
+diff --git a/models/DataObject/ClassDefinition/Data.php b/models/DataObject/ClassDefinition/Data.php
+index 3c321ba..5eff048 100644
+--- a/models/DataObject/ClassDefinition/Data.php
++++ b/models/DataObject/ClassDefinition/Data.php
+@@ -496,7 +496,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+@@ -545,7 +545,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Set ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Set ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @param ' . $this->getPhpdocInputType() . ' $' . $key . "\n";
+         $code .= '* @return $this' . "\n";
+         $code .= '*/' . "\n";
+@@ -624,7 +624,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+ 
+         $code = '';
+         $code .= '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+@@ -670,7 +670,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Set ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Set ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @param ' . $this->getPhpdocInputType() . ' $' . $key . "\n";
+         $code .= '* @return $this' . "\n";
+         $code .= '*/' . "\n";
+@@ -751,7 +751,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+@@ -790,7 +790,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Set ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Set ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @param ' . $this->getPhpdocInputType() . ' $' . $key . "\n";
+         $code .= '* @return $this' . "\n";
+         $code .= '*/' . "\n";
+@@ -860,7 +860,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '(?string $language = null)' . $typeDeclaration . "\n";
+@@ -905,7 +905,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Set ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Set ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @param ' . $this->getPhpdocInputType() . ' $' . $key . "\n";
+         $code .= '* @return $this' . "\n";
+         $code .= '*/' . "\n";
+@@ -968,7 +968,7 @@ abstract class Data implements DataObject\ClassDefinition\Data\TypeDeclarationSu
+         $key = $this->getName();
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Filter by ' . str_replace(['/**', '*/', '//'], '', $key) . ' (' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . ")\n";
++        $code .= '* Filter by ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($key) . ' (' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . ")\n";
+ 
+         $dataParamDoc = 'mixed $data';
+         $reflectionMethod = new ReflectionMethod($this, 'addListingFilter');
+diff --git a/models/DataObject/ClassDefinition/Data/CalculatedValue.php b/models/DataObject/ClassDefinition/Data/CalculatedValue.php
+index e5764e6..5d020ac 100644
+--- a/models/DataObject/ClassDefinition/Data/CalculatedValue.php
++++ b/models/DataObject/ClassDefinition/Data/CalculatedValue.php
+@@ -204,7 +204,7 @@ class CalculatedValue extends Data implements QueryResourcePersistenceAwareInter
+         $key = $this->getName();
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '(): ' . $this->getReturnTypeDeclaration() . "\n";
+@@ -230,7 +230,7 @@ class CalculatedValue extends Data implements QueryResourcePersistenceAwareInter
+     {
+         $key = $this->getName();
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '(?string $language = null): ' . $this->getReturnTypeDeclaration() . "\n";
+@@ -283,7 +283,7 @@ class CalculatedValue extends Data implements QueryResourcePersistenceAwareInter
+         $key = $this->getName();
+         $code = '';
+         $code .= '/**' . "\n";
+-        $code .= '* Set ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Set ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '(?string $language = null): ' . $this->getReturnTypeDeclaration() . "\n";
+@@ -308,7 +308,7 @@ class CalculatedValue extends Data implements QueryResourcePersistenceAwareInter
+ 
+         $code = '';
+         $code .= '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '(): ' . $this->getReturnTypeDeclaration() . "\n";
+diff --git a/models/DataObject/ClassDefinition/Data/Classificationstore.php b/models/DataObject/ClassDefinition/Data/Classificationstore.php
+index dad0300..e5c85d8 100644
+--- a/models/DataObject/ClassDefinition/Data/Classificationstore.php
++++ b/models/DataObject/ClassDefinition/Data/Classificationstore.php
+@@ -1123,7 +1123,7 @@ class Classificationstore extends Data implements CustomResourcePersistingInterf
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+diff --git a/models/DataObject/ClassDefinition/Data/Extension/Relation.php b/models/DataObject/ClassDefinition/Data/Extension/Relation.php
+index 3320bd1..9072ea5 100644
+--- a/models/DataObject/ClassDefinition/Data/Extension/Relation.php
++++ b/models/DataObject/ClassDefinition/Data/Extension/Relation.php
+@@ -77,6 +77,10 @@ trait Relation
+             if ($classes = $this->getClasses()) {
+                 $classMap = $factory->getClassMap();
+                 foreach ($classes as $item) {
++                    if (!is_string($item['classes'] ?? null) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $item['classes'])) {
++                        continue;
++                    }
++
+                     /**
+                      * Don´t use the factory method getClassNameFor here, because it will actually load the requested class and this could
+                      * lead to problems during classes-rebuild command.
+diff --git a/models/DataObject/ClassDefinition/Data/Table.php b/models/DataObject/ClassDefinition/Data/Table.php
+index 79e47fe..4a94521 100644
+--- a/models/DataObject/ClassDefinition/Data/Table.php
++++ b/models/DataObject/ClassDefinition/Data/Table.php
+@@ -490,7 +490,7 @@ class Table extends Data implements ResourcePersistenceAwareInterface, QueryReso
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+@@ -537,7 +537,7 @@ class Table extends Data implements ResourcePersistenceAwareInterface, QueryReso
+ 
+         $code = '';
+         $code .= '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+@@ -581,7 +581,7 @@ class Table extends Data implements ResourcePersistenceAwareInterface, QueryReso
+ 
+         $code = '';
+         $code .= '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . '()' . $typeDeclaration . "\n";
+@@ -617,7 +617,7 @@ class Table extends Data implements ResourcePersistenceAwareInterface, QueryReso
+         }
+ 
+         $code = '/**' . "\n";
+-        $code .= '* Get ' . str_replace(['/**', '*/', '//'], '', $this->getName()) . ' - ' . str_replace(['/**', '*/', '//'], '', $this->getTitle()) . "\n";
++        $code .= '* Get ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getName()) . ' - ' . \Pimcore\DataObject\ClassBuilder\DocBlockText::escape($this->getTitle()) . "\n";
+         $code .= '* @return ' . $this->getPhpdocReturnType() . "\n";
+         $code .= '*/' . "\n";
+         $code .= 'public function get' . ucfirst($key) . ' (?string $language = null)' . $typeDeclaration . "\n";

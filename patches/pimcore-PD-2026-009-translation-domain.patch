@@ -1,0 +1,24 @@
+ID: PD-2026-009 (no public advisory, Portadesign hardening)
+Package: pimcore/pimcore
+Verified: 11.5.4, 11.5.14.1
+Summary: Translation::setDomain() builds the translations_<domain> table name; it now throws Pimcore\Model\Exception\NotFoundException for a domain that is not registered in pimcore.translations.domains (strict comparison, no database query; messages and admin and the empty-string fallback are unchanged), so Translation::getByKey() and every caller that passes a request domain can no longer inject SQL into the table name. The Symfony translator reaches getByKey()/setDomain() only after Translation::isAValidDomain(), so non-Pimcore domains (validators, security) behave as before.
+
+diff --git a/models/Translation.php b/models/Translation.php
+index 60501ea..6673de0 100644
+--- a/models/Translation.php
++++ b/models/Translation.php
+@@ -174,7 +174,13 @@ final class Translation extends AbstractModel
+ 
+     public function setDomain(string $domain): void
+     {
+-        $this->domain = !empty($domain) ? $domain : self::DOMAIN_DEFAULT;
++        $domain = !empty($domain) ? $domain : self::DOMAIN_DEFAULT;
++
++        if ($domain !== self::DOMAIN_DEFAULT && $domain !== self::DOMAIN_ADMIN && !in_array($domain, static::getRegisteredDomains(), true)) {
++            throw new \Pimcore\Model\Exception\NotFoundException(sprintf('Translation domain %s is not registered in config `pimcore.translations.domains`', $domain));
++        }
++
++        $this->domain = $domain;
+     }
+ 
+     public function getUserOwner(): ?int

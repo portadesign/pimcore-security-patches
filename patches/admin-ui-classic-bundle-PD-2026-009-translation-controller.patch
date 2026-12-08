@@ -1,0 +1,216 @@
+ID: PD-2026-009 (no public advisory, Portadesign hardening)
+Package: pimcore/admin-ui-classic-bundle
+Verified: 1.7.6, 1.7.16
+Summary: TranslationController reads the request domain through one check: a domain that is not messages, admin or registered in pimcore.translations.domains answers 400 (import, export, translations, cleanup, merge-item), so it can no longer reach the translations_<domain> table name. merge-item (any backend user could overwrite any translation) and cleanup now require translations (admin_translations for the admin domain); merge-item rejects data that is not a list of key/lg/current strings with 400 and a language outside the user's editable website languages with 403, before anything is written. content-export-jobs requires xliff_import_export (type xliff) or word_export (type word) and answers 400 for another type or a malformed element, 404 for a missing element and 403 for an element without view permission; descendants and dependencies without view permission are left out of the jobs; elements_per_job is clamped to at least 1.
+
+diff --git a/src/Controller/Admin/TranslationController.php b/src/Controller/Admin/TranslationController.php
+index d3f6af8..fd4c9c1 100644
+--- a/src/Controller/Admin/TranslationController.php
++++ b/src/Controller/Admin/TranslationController.php
+@@ -49,7 +49,7 @@ class TranslationController extends AdminAbstractController
+      */
+     public function importAction(Request $request, LocaleServiceInterface $localeService): JsonResponse
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+         $admin = $domain == Translation::DOMAIN_ADMIN;
+ 
+         $dialect = $request->get('csvSettings', null);
+@@ -145,7 +145,7 @@ class TranslationController extends AdminAbstractController
+      */
+     public function exportAction(Request $request): Response
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+         $admin = $domain == Translation::DOMAIN_ADMIN;
+ 
+         $this->checkPermission(($admin ? 'admin_' : '') . 'translations');
+@@ -320,7 +320,7 @@ class TranslationController extends AdminAbstractController
+      */
+     public function translationsAction(Request $request, TranslatorInterface $translator): JsonResponse
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+         $admin = $domain === Translation::DOMAIN_ADMIN;
+ 
+         $this->checkPermission(($admin ? 'admin_' : '') . 'translations');
+@@ -656,7 +656,9 @@ class TranslationController extends AdminAbstractController
+      */
+     public function cleanupAction(Request $request): JsonResponse
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
++        $this->checkPermission(($domain === Translation::DOMAIN_ADMIN ? 'admin_' : '') . 'translations');
++
+         $list = new Translation\Listing();
+         $list->setDomain($domain);
+         $list->cleanup();
+@@ -690,23 +692,41 @@ class TranslationController extends AdminAbstractController
+         $source = str_replace('_', '-', $source);
+         $target = str_replace('_', '-', $target);
+ 
++        $permissions = ['xliff' => 'xliff_import_export', 'word' => 'word_export'];
++        if (!is_string($type) || !isset($permissions[$type])) {
++            throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid export type');
++        }
++
++        $this->checkPermission($permissions[$type]);
++
++        $user = $this->getAdminUser();
++
+         if ($data && is_array($data)) {
+             foreach ($data as $element) {
+-                $elements[$element['type'] . '_' . $element['id']] = [
+-                    'id' => $element['id'],
++                if (!is_array($element) || !in_array($element['type'] ?? null, ['asset', 'document', 'object'], true) || !is_numeric($element['id'] ?? null)) {
++                    throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid element');
++                }
++
++                $el = Element\Service::getElementById($element['type'], (int) $element['id']);
++                if (!$el instanceof Element\ElementInterface) {
++                    throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException('Element not found');
++                }
++
++                if (!$el->isAllowed('view', $user)) {
++                    throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Missing view permission on element');
++                }
++
++                $elements[$element['type'] . '_' . $el->getId()] = [
++                    'id' => $el->getId(),
+                     'type' => $element['type'],
+                 ];
+ 
+-                $el = null;
+-
+-                if ($element['children']) {
+-                    $el = Element\Service::getElementById($element['type'], $element['id']);
++                if (!empty($element['children'])) {
+                     $baseClass = ELement\Service::getBaseClassNameForElement($element['type']);
+                     $listClass = '\\Pimcore\\Model\\' . $baseClass . '\\Listing';
+                     $list = new $listClass();
+                     $list->setUnpublished(true);
+                     if ($el instanceof DataObject\AbstractObject) {
+-                        // inlcude variants
+                         $list->setObjectTypes(
+                             [DataObject::OBJECT_TYPE_VARIANT,
+                                 DataObject::OBJECT_TYPE_OBJECT,
+@@ -720,46 +740,31 @@ class TranslationController extends AdminAbstractController
+                     $children = $list->load();
+ 
+                     foreach ($children as $child) {
++                        if (!$child->isAllowed('view', $user)) {
++                            continue;
++                        }
++
+                         $childId = $child->getId();
+                         $elements[$element['type'] . '_' . $childId] = [
+                             'id' => $childId,
+                             'type' => $element['type'],
+                         ];
+ 
+-                        if (isset($element['relations']) && $element['relations']) {
+-                            $childDependencies = $child->getDependencies()->getRequires();
+-                            foreach ($childDependencies as $cd) {
+-                                if ($cd['type'] == 'object' || $cd['type'] == 'document') {
+-                                    $elements[$cd['type'] . '_' . $cd['id']] = $cd;
+-                                }
+-                            }
++                        if (!empty($element['relations'])) {
++                            $this->addViewableDependencies($child, $user, $elements);
+                         }
+                     }
+                 }
+ 
+-                if (isset($element['relations']) && $element['relations']) {
+-                    if (!$el instanceof Element\ElementInterface) {
+-                        $el = Element\Service::getElementById($element['type'], $element['id']);
+-                    }
+-
+-                    $dependencies = $el->getDependencies()->getRequires();
+-                    foreach ($dependencies as $dependency) {
+-                        if ($dependency['type'] == 'object' || $dependency['type'] == 'document') {
+-                            $elements[$dependency['type'] . '_' . $dependency['id']] = $dependency;
+-                        }
+-                    }
++                if (!empty($element['relations'])) {
++                    $this->addViewableDependencies($el, $user, $elements);
+                 }
+             }
+         }
+ 
+         $elements = array_values($elements);
+ 
+-        $elementsPerJob = (int)$request->get('elements_per_job', 10);
+-
+-        // make sure elements per job is not 0
+-        if (!$elementsPerJob) {
+-            $elementsPerJob = 1;
+-        }
++        $elementsPerJob = max(1, (int)$request->get('elements_per_job', 10));
+ 
+         // one job = X elements
+         $elements = array_chunk($elements, $elementsPerJob);
+@@ -790,9 +795,28 @@ class TranslationController extends AdminAbstractController
+      */
+     public function mergeItemAction(Request $request): JsonResponse
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+ 
+-        $dataList = json_decode($request->get('data'), true);
++        $admin = $domain === Translation::DOMAIN_ADMIN;
++
++        $this->checkPermission(($admin ? 'admin_' : '') . 'translations');
++
++        $allowedLanguages = $admin ? Tool\Admin::getLanguages() : $this->getAdminUser()->getAllowedLanguagesForEditingWebsiteTranslations();
++
++        $dataList = json_decode((string) $request->get('data'), true);
++        if (!is_array($dataList)) {
++            throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid translation data');
++        }
++
++        foreach ($dataList as $data) {
++            if (!is_array($data) || !is_string($data['key'] ?? null) || !is_string($data['lg'] ?? null) || !is_string($data['current'] ?? null)) {
++                throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid translation data');
++            }
++
++            if (!in_array($data['lg'], $allowedLanguages ?? [], true)) {
++                throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Language not allowed for editing translations');
++            }
++        }
+ 
+         foreach ($dataList as $data) {
+             $t = Translation::getByKey($data['key'], $domain, true);
+@@ -839,4 +863,32 @@ class TranslationController extends AdminAbstractController
+ 
+         return $this->adminJson(['domains' => $domains]);
+     }
++
++    private function getRequestedDomain(Request $request): string
++    {
++        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        if ($domain === '' || $domain === null) {
++            $domain = Translation::DOMAIN_DEFAULT;
++        }
++
++        if (!is_string($domain) || ($domain !== Translation::DOMAIN_DEFAULT && $domain !== Translation::DOMAIN_ADMIN && !in_array($domain, Translation::getRegisteredDomains(), true))) {
++            throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid translation domain');
++        }
++
++        return $domain;
++    }
++
++    private function addViewableDependencies(Element\ElementInterface $element, ?\Pimcore\Model\User $user, array &$elements): void
++    {
++        foreach ($element->getDependencies()->getRequires() as $dependency) {
++            if ($dependency['type'] !== 'object' && $dependency['type'] !== 'document') {
++                continue;
++            }
++
++            $target = Element\Service::getElementById($dependency['type'], (int) $dependency['id']);
++            if ($target instanceof Element\ElementInterface && $target->isAllowed('view', $user)) {
++                $elements[$dependency['type'] . '_' . $dependency['id']] = $dependency;
++            }
++        }
++    }
+ }

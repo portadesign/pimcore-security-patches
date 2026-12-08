@@ -57,8 +57,9 @@
             "pksa": "PKSA-kp19-xmdp-rvyj",
             "status": "fixed",
             "package": "pimcore/pimcore",
-            "patch": "patches/pimcore-CVE-2026-44739-custom-reports-sql.patch",
-            "reason": "CVE-2026-44739 fixed by portadesign/pimcore-security-patches"
+            "patch": "patches/pimcore-CVE-2026-44739-custom-reports-sql.patch, patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
+            "reason": "CVE-2026-44739 fixed by portadesign/pimcore-security-patches",
+            "notes": "The 55416 fragment scanner rejects UNION, the system schemas information_schema, mysql, performance_schema and sys, and error, time, lock and file functions; column-config returns a generic message for database errors. FROM any table and scalar subqueries remain by design (reading data is the feature of reports_config). Residual: with kernel debug enabled the admin exception listener returns database error text of the data, chart, drill-down and CSV export (createCsvAction) endpoints; information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed, system variables (@@) are rejected."
         },
         {
             "cve": "CVE-2026-55416",
@@ -66,7 +67,8 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
-            "reason": "CVE-2026-55416 fixed by portadesign/pimcore-security-patches"
+            "reason": "CVE-2026-55416 fixed by portadesign/pimcore-security-patches",
+            "notes": "FROM any table and scalar subqueries remain by design. Residual: information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed; system variables (@@) are rejected. A quote inside a literal must be written as '' in every sql_mode."
         },
         {
             "cve": "CVE-2026-55220",
@@ -81,7 +83,7 @@
             "pksa": "PKSA-882j-k212-wjbf",
             "status": "fixed",
             "package": "pimcore/pimcore",
-            "patch": "patches/pimcore-CVE-2026-55220-unserialize-hardening.patch, patches/pimcore-CVE-2026-45162-unserialize-remaining.patch, patches/admin-ui-classic-bundle-CVE-2026-45162-dashboard.patch",
+            "patch": "patches/pimcore-CVE-2026-55220-unserialize-hardening.patch, patches/pimcore-CVE-2026-45162-unserialize-remaining.patch, patches/admin-ui-classic-bundle-CVE-2026-45162-dashboard.patch, patches/admin-ui-classic-bundle-CVE-2026-45162-grid-php-operator.patch",
             "reason": "CVE-2026-45162 fixed by portadesign/pimcore-security-patches"
         },
         {
@@ -91,7 +93,7 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-58401-admin-session-token.patch",
-            "notes": "GHSA-46p3-pxr2-m4j9, published 2026-10-20 for pimcore 11.5 before 11.5.19. Residual of CVE-2026-45162: Authentication::safelyUnserialize() deserialised the admin session token with any autoloadable class. The token is now deserialised with a class allowlist.",
+            "notes": "GHSA-46p3-pxr2-m4j9, published 2026-10-20 for pimcore 11.5 before 11.5.19. Residual of CVE-2026-45162: Authentication::safelyUnserialize() deserialised the admin session token with any autoloadable class. The token is now deserialised with a class allowlist that follows pimcore.models.class_overrides for the built-in workspace classes; payloads are checked by Serialize::containsDisallowedClass() first. Residual outside pimcore/pimcore: Symfony's firewall ContextListener unserializes the same session token itself without an allowlist; writing that token requires control of the session storage.",
             "reason": "CVE-2026-58401 fixed by portadesign/pimcore-security-patches"
         },
         {
@@ -129,7 +131,7 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch",
-            "notes": "SQL injection through the field collection name in the data object listing JOIN; the name is quoted as a string literal. The grid does not pass request data to Listing\\Concrete::addFieldCollection() in 11.5, so this is reachable only through custom code.",
+            "notes": "SQL injection through the field collection name in the data object listing JOIN; the name is quoted as a string literal. The field collection type is accepted only when it names an existing definition with exactly that key and the join tables are quoted. The grid does not pass request data to Listing\\Concrete::addFieldCollection() in 11.5, so this is reachable only through custom code. Objectbrick\\Definition::getByKey() and Fieldcollection\\Definition::getByKey() return null, as for an unknown definition, for a key that does not match ^[a-zA-Z][a-zA-Z0-9_]*$ before the runtime cache or a file path is touched; the admin grid passes request brick keys (column list, filter and sort JSON) there, so a key such as ../../x included a PHP file outside the definition folders. Listing\\Concrete::addObjectbrick() and setObjectbricks() throw InvalidArgumentException unless the brick key names an existing definition with exactly that key.",
             "reason": "CVE-2026-115890 fixed by portadesign/pimcore-security-patches"
         },
         {
@@ -159,11 +161,60 @@
             "reason": "PD-2026-008: no public advisory; mail parameters are not evaluated as Twig by the document, HTML and plain text render passes (newsletter confirmation and newsletter mails), Portadesign hardening, not listed in the VEX"
         },
         {
+            "cve": "PD-2026-011",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-PD-2026-011-twig-thumbnail-callbacks.patch",
+            "reason": "PD-2026-011: no public advisory; imgCallback, pictureCallback and sourceCallback thumbnail options are rejected while the Twig sandbox is active, so email documents and Text layouts cannot run PHP functions through pimcore_image_thumbnail_html or thumbnail.getHtml(), Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "PD-2026-013",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-PD-2026-013-xliff-permissions.patch",
+            "reason": "PD-2026-013: no public advisory; XLIFF export needs view and lView, import needs publish or save, properties, settings, rename and lEdit as in the editor, export and import ids validated and bound to the user, Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "PD-2026-014",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-PD-2026-014-webdav-hardening.patch",
+            "reason": "PD-2026-014: no public advisory; WebDAV folder delete refused unless every descendant may be deleted and none is locked, children the user cannot list are not found, locked folders are not renamed; residual: a write onto a hidden taken path answers 409, PROPFIND shows size and date of listable assets, LOCK does not check write rights; Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "PD-2026-009",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-PD-2026-009-translation-domain.patch, patches/admin-ui-classic-bundle-PD-2026-009-translation-controller.patch",
+            "reason": "PD-2026-009: no public advisory; translation domain checked against pimcore.translations.domains before it becomes the translations_<domain> table name (SQL injection through merge-item, import and the translations grid), merge-item and cleanup need the translations permission, content export jobs need xliff_import_export or word_export and view on every listed element, Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "PD-2026-010",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-PD-2026-010-class-docblock.patch",
+            "reason": "PD-2026-010: no public advisory; class, custom layout and field titles and descriptions could end the docblock of generated class code and definition files (**// re-formed */, the class title in definition_*.php was not filtered) and run PHP on class load; */ is escaped, select option enum values escape backslashes; Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "PD-2026-012",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/admin-ui-classic-bundle",
+            "patch": "patches/admin-ui-classic-bundle-PD-2026-012-note-filter.patch",
+            "reason": "PD-2026-012: no public advisory; SQL injection through the property of the notes grid date filter (notes_events users), property allowlisted and quoted, QueryParams::getFilterCondition() date branch quoted; Portadesign hardening, not listed in the VEX"
+        },
+        {
             "cve": "CVE-2026-55072",
             "pksa": "PKSA-fpxc-s2d8-24zv",
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch",
+            "notes": "The save check covers new IDs; a class ID stored before the fix that fails the check is refused on load (ClassDefinition::getById() returns null), so the object_*_<classId> statements that do not quote the ID never see it. Generated DataObject classes keep such an ID until the class is fixed and rebuilt.",
             "reason": "CVE-2026-55072 fixed by portadesign/pimcore-security-patches"
         },
         {
@@ -180,7 +231,8 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch",
-            "reason": "CVE-2026-45703 fixed by portadesign/pimcore-security-patches"
+            "reason": "CVE-2026-45703 fixed by portadesign/pimcore-security-patches",
+            "notes": "Elements without view, missing elements and data objects whose source language is outside lView are skipped (200, element omitted, no 403). Export files are bound to the requesting user, so another user's export id is neither downloadable nor appendable (remediation item 4)."
         },
         {
             "cve": "CVE-2026-45260",
@@ -188,7 +240,8 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch",
-            "reason": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches"
+            "reason": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches",
+            "notes": "MOVE follows the admin UI rules: rename for a rename, settings and create on the new parent for a move, locked assets refused, overwrite needs delete on source and delete and publish on the destination. The WebDAV delete log is bound to the deleting user. Depends on the CVE-2026-45162 patch for the restorable asset class allowlist."
         },
         {
             "cve": "CVE-2026-45704",

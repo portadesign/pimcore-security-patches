@@ -1,0 +1,139 @@
+ID: PD-2026-014 (no public advisory, Portadesign hardening)
+Package: pimcore/pimcore
+Verified: 11.5.4, 11.5.14.1
+Summary: WebDAV folder hardening. Deleting a folder (DELETE, or a MOVE/COPY with Overwrite: T onto it) is refused with 403 and deletes nothing when the folder or any descendant lacks delete or is locked; the subtree is walked breadth-first by parentId in pages of 500, without path matching. A locked folder cannot be renamed. A child the user cannot list is reported as not found, like a missing one, for GET, PROPFIND, LOCK, MOVE and every other lookup. Creating a file or folder on a taken path is refused with 409 instead of failing in Asset::create(). Residual: an asset created in the subtree between the check and the delete is deleted without a check; a PUT, MKCOL or LOCK onto a hidden but taken path answers 409 and so reveals that the path exists; PROPFIND on an asset the user may list but not view returns its size and modification date; LOCK does not check write permissions.
+
+diff --git a/models/Asset/WebDAV/Folder.php b/models/Asset/WebDAV/Folder.php
+index 0d8f4f6..11436f0 100644
+--- a/models/Asset/WebDAV/Folder.php
++++ b/models/Asset/WebDAV/Folder.php
+@@ -82,7 +82,7 @@ class Folder extends DAV\Collection
+             $asset = $name;
+         }
+ 
+-        if ($asset instanceof Asset) {
++        if ($asset instanceof Asset && $asset->isAllowed('list')) {
+             if ($asset instanceof Asset\Folder) {
+                 return new Asset\WebDAV\Folder($asset);
+             }
+@@ -90,7 +90,7 @@ class Folder extends DAV\Collection
+             return new Asset\WebDAV\File($asset);
+         }
+ 
+-        throw new DAV\Exception\NotFound('File not found: ' . $name);
++        throw new DAV\Exception\NotFound('File not found: ' . (is_string($name) ? $name : $name->getFilename()));
+     }
+ 
+     public function getName(): string
+@@ -108,6 +108,8 @@ class Folder extends DAV\Collection
+      */
+     public function createFile($name, $data = null)
+     {
++        $this->assertChildNameIsFree($name);
++
+         $tmpFile = PIMCORE_SYSTEM_TEMP_DIRECTORY . '/asset-dav-tmp-file-' . uniqid();
+         if (is_resource($data)) {
+             @rewind($data);
+@@ -141,6 +143,8 @@ class Folder extends DAV\Collection
+      */
+     public function createDirectory($name): void
+     {
++        $this->assertChildNameIsFree($name);
++
+         $user = AdminTool::getCurrentUser();
+ 
+         if ($this->asset->isAllowed('create')) {
+@@ -161,7 +165,12 @@ class Folder extends DAV\Collection
+      */
+     public function delete(): void
+     {
++        if ($this->asset->isLocked()) {
++            throw new DAV\Exception\Forbidden('Asset is locked');
++        }
++
+         if ($this->asset->isAllowed('delete')) {
++            $this->assertSubtreeIsDeletable();
+             $this->asset->delete();
+         } else {
+             throw new DAV\Exception\Forbidden('Missing "delete" permission');
+@@ -178,6 +187,10 @@ class Folder extends DAV\Collection
+      */
+     public function setName($name): static
+     {
++        if ($this->asset->isLocked()) {
++            throw new DAV\Exception\Forbidden('Asset is locked');
++        }
++
+         if ($this->asset->isAllowed('rename')) {
+             $this->asset->setFilename(Element\Service::getValidKey($name, 'asset'));
+             $this->asset->save();
+@@ -192,4 +205,69 @@ class Folder extends DAV\Collection
+     {
+         return $this->asset->getModificationDate();
+     }
++
++    /**
++     * @throws DAV\Exception\Conflict
++     */
++    private function assertChildNameIsFree(string $name): void
++    {
++        $parentPath = $this->asset->getRealFullPath();
++        if ($parentPath === '/') {
++            $parentPath = '';
++        }
++
++        if (Asset::getByPath($parentPath . '/' . Element\Service::getValidKey($name, 'asset'))) {
++            throw new DAV\Exception\Conflict('Target path is taken');
++        }
++    }
++
++    /**
++     * @throws DAV\Exception\Forbidden
++     */
++    private function assertSubtreeIsDeletable(): void
++    {
++        $db = \Pimcore\Db::get();
++        $pendingParentIds = [(int) $this->asset->getId()];
++
++        while ($pendingParentIds) {
++            $parentIds = array_splice($pendingParentIds, 0, 500);
++            $placeholders = implode(',', array_fill(0, count($parentIds), '?'));
++            $lastId = 0;
++
++            do {
++                $rows = $db->fetchAllAssociative(
++                    'SELECT `id`, `type` FROM `assets` WHERE `parentId` IN (' . $placeholders . ') AND `id` > ? ORDER BY `id` LIMIT 500',
++                    [...$parentIds, $lastId]
++                );
++
++                foreach ($rows as $row) {
++                    $lastId = (int) $row['id'];
++                    $this->assertDescendantIsDeletable($lastId);
++
++                    if ($row['type'] === 'folder') {
++                        $pendingParentIds[] = $lastId;
++                    }
++                }
++            } while (count($rows) === 500);
++        }
++    }
++
++    /**
++     * @throws DAV\Exception\Forbidden
++     */
++    private function assertDescendantIsDeletable(int $id): void
++    {
++        $cacheKey = Element\Service::getElementCacheTag('asset', $id);
++        $wasCached = \Pimcore\Cache\RuntimeCache::isRegistered($cacheKey);
++        $descendant = Asset::getById($id);
++        $deletable = $descendant && $descendant->isAllowed('delete') && !$descendant->isLocked();
++
++        if (!$wasCached && \Pimcore\Cache\RuntimeCache::isRegistered($cacheKey)) {
++            \Pimcore\Cache\RuntimeCache::getInstance()->offsetUnset($cacheKey);
++        }
++
++        if (!$deletable) {
++            throw new DAV\Exception\Forbidden('A descendant may not be deleted');
++        }
++    }
+ }

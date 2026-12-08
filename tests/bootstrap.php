@@ -22,6 +22,8 @@ Pimcore\Bootstrap::setProjectRoot();
 Pimcore\Bootstrap::bootstrap();
 Pimcore\Bootstrap::kernel();
 
+\Pimcore\Db::get()->fetchOne('SELECT 1');
+
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Portadesign\\PimcoreSecurityPatches\\Tests\\';
 

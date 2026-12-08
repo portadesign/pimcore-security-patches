@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-11-12T11:49:19Z",
-    "last_updated": "2026-11-12T11:49:19Z",
+    "timestamp": "2026-12-08T09:57:38Z",
+    "last_updated": "2026-12-08T09:57:38Z",
     "version": 8,
     "tooling": "pimcore-security-patches v11.5.1",
     "statements": [
@@ -221,7 +221,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-44739-custom-reports-sql.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-44739-custom-reports-sql.patch, patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch. The 55416 fragment scanner rejects UNION, the system schemas information_schema, mysql, performance_schema and sys, and error, time, lock and file functions; column-config returns a generic message for database errors. FROM any table and scalar subqueries remain by design (reading data is the feature of reports_config). Residual: with kernel debug enabled the admin exception listener returns database error text of the data, chart, drill-down and CSV export (createCsvAction) endpoints; information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed, system variables (@@) are rejected."
         },
         {
             "vulnerability": {
@@ -257,7 +257,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch. FROM any table and scalar subqueries remain by design. Residual: information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed; system variables (@@) are rejected. A quote inside a literal must be written as '' in every sql_mode."
         },
         {
             "vulnerability": {
@@ -329,7 +329,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55220-unserialize-hardening.patch, patches/pimcore-CVE-2026-45162-unserialize-remaining.patch, patches/admin-ui-classic-bundle-CVE-2026-45162-dashboard.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55220-unserialize-hardening.patch, patches/pimcore-CVE-2026-45162-unserialize-remaining.patch, patches/admin-ui-classic-bundle-CVE-2026-45162-dashboard.patch, patches/admin-ui-classic-bundle-CVE-2026-45162-grid-php-operator.patch."
         },
         {
             "vulnerability": {
@@ -365,7 +365,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-58401-admin-session-token.patch. GHSA-46p3-pxr2-m4j9, published 2026-10-20 for pimcore 11.5 before 11.5.19. Residual of CVE-2026-45162: Authentication::safelyUnserialize() deserialised the admin session token with any autoloadable class. The token is now deserialised with a class allowlist."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-58401-admin-session-token.patch. GHSA-46p3-pxr2-m4j9, published 2026-10-20 for pimcore 11.5 before 11.5.19. Residual of CVE-2026-45162: Authentication::safelyUnserialize() deserialised the admin session token with any autoloadable class. The token is now deserialised with a class allowlist that follows pimcore.models.class_overrides for the built-in workspace classes; payloads are checked by Serialize::containsDisallowedClass() first. Residual outside pimcore/pimcore: Symfony's firewall ContextListener unserializes the same session token itself without an allowlist; writing that token requires control of the session storage."
         },
         {
             "vulnerability": {
@@ -473,7 +473,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch. SQL injection through the field collection name in the data object listing JOIN; the name is quoted as a string literal. The grid does not pass request data to Listing\\Concrete::addFieldCollection() in 11.5, so this is reachable only through custom code."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch. SQL injection through the field collection name in the data object listing JOIN; the name is quoted as a string literal. The field collection type is accepted only when it names an existing definition with exactly that key and the join tables are quoted. The grid does not pass request data to Listing\\Concrete::addFieldCollection() in 11.5, so this is reachable only through custom code. Objectbrick\\Definition::getByKey() and Fieldcollection\\Definition::getByKey() return null, as for an unknown definition, for a key that does not match ^[a-zA-Z][a-zA-Z0-9_]*$ before the runtime cache or a file path is touched; the admin grid passes request brick keys (column list, filter and sort JSON) there, so a key such as ../../x included a PHP file outside the definition folders. Listing\\Concrete::addObjectbrick() and setObjectbricks() throw InvalidArgumentException unless the brick key names an existing definition with exactly that key."
         },
         {
             "vulnerability": {
@@ -545,7 +545,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch. The save check covers new IDs; a class ID stored before the fix that fails the check is refused on load (ClassDefinition::getById() returns null), so the object_*_<classId> statements that do not quote the ID never see it. Generated DataObject classes keep such an ID until the class is fixed and rebuilt."
         },
         {
             "vulnerability": {
@@ -617,7 +617,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch. Elements without view, missing elements and data objects whose source language is outside lView are skipped (200, element omitted, no 403). Export files are bound to the requesting user, so another user's export id is neither downloadable nor appendable (remediation item 4)."
         },
         {
             "vulnerability": {
@@ -653,7 +653,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch. MOVE follows the admin UI rules: rename for a rename, settings and create on the new parent for a move, locked assets refused, overwrite needs delete on source and delete and publish on the destination. The WebDAV delete log is bound to the deleting user. Depends on the CVE-2026-45162 patch for the restorable asset class allowlist."
         },
         {
             "vulnerability": {

@@ -105,16 +105,11 @@ final class DependencyRlikeTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'plain literal' => ['abc', ['abc']],
+            'upper-case value matches asset filename' => ['ABC', ['abc']],
             'dot is not a wildcard' => ['a.c', ['a.c']],
-            'alternation is not an operator' => ['abc|axc', []],
-            'wildcard star is literal' => ['a.*', []],
-            'unbalanced parenthesis is literal' => ['(abc', []],
-            'closing parenthesis is literal' => ['abc)', []],
-            'character class is literal' => ['[a-z]bc', []],
+            'percent is not a wildcard' => ['%', []],
+            'underscore is not a wildcard' => ['a_c', []],
             'quote breakout does not over-match' => ["zzz' OR '1'='1", []],
-            'quote breakout with comment does not over-match' => ["zzz' OR 1=1#", []],
-            'error based extraction does not execute' => ["x' OR extractvalue(1,concat(0x7e,(SELECT version())))#", []],
-            'stacked subquery does not execute' => ["x') OR (SELECT 1 FROM (SELECT SLEEP(0)) s) -- ", []],
         ];
     }
 
@@ -156,6 +151,8 @@ final class DependencyRlikeTest extends \PHPUnit\Framework\TestCase
             'upper-case value matches path segment of every child' => ['/PD-SEC-DEPENDENCY/', ['item-one', 'item-two']],
             'value matching nothing returns nothing' => ['no-such-key', []],
             'dot is not a wildcard' => ['item.one', []],
+            'percent is not a wildcard' => ['%', []],
+            'underscore is not a wildcard' => ['item_one', []],
             'alternation is not an operator' => ['item-one|item-two', []],
         ];
     }

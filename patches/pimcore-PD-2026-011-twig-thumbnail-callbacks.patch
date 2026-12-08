@@ -1,0 +1,53 @@
+ID: PD-2026-011 (no public advisory, Portadesign hardening)
+Package: pimcore/pimcore
+Verified: 11.5.4, 11.5.14.1
+Summary: Image thumbnail HTML rendering invoked the imgCallback, pictureCallback and sourceCallback options as PHP callables, so a sandboxed template (email document, Text layout) ran any function through pimcore_image_thumbnail_html, its filter or thumbnail.getHtml()/getImageTag(), e.g. {'imgCallback': 'print_r'}. While the Twig sandbox is active, Thumbnail::getHtml(), getImageTag() and the source tag builder throw a SecurityError for any option whose key ends in "callback" (case-insensitive) and is not null; thumbnails without callbacks render unchanged, and callbacks passed from PHP outside the sandbox still run.
+
+diff --git a/models/Asset/Image/Thumbnail.php b/models/Asset/Image/Thumbnail.php
+index 1d53dd9..f26ad1d 100644
+--- a/models/Asset/Image/Thumbnail.php
++++ b/models/Asset/Image/Thumbnail.php
+@@ -172,6 +172,8 @@ final class Thumbnail implements ThumbnailInterface
+ 
+     private function getSourceTagHtml(Config $thumbConfig, string $mediaQuery, Image $image, array $options): string
+     {
++        $this->assertNoTemplateCallbacks($options);
++
+         $sourceTagAttributes = [];
+         $sourceTagAttributes['srcset'] = $this->getSrcset($thumbConfig, $image, $options, $mediaQuery);
+         $thumb = $image->getThumbnail($thumbConfig, true);
+@@ -214,6 +216,8 @@ final class Thumbnail implements ThumbnailInterface
+      */
+     public function getHtml(array $options = []): string
+     {
++        $this->assertNoTemplateCallbacks($options);
++
+         $emptyGif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+         /** @var Image $image */
+         $image = $this->getAsset();
+@@ -258,6 +262,16 @@ final class Thumbnail implements ThumbnailInterface
+         return $html;
+     }
+ 
++    private function assertNoTemplateCallbacks(array $options): void
++    {
++        foreach ($options as $key => $value) {
++            if ($value !== null && is_string($key) && str_ends_with(strtolower($key), 'callback')
++                && \Pimcore::getContainer()->get('pimcore.templating.engine.delegating')->isSandboxEnabled()) {
++                throw new \Twig\Sandbox\SecurityError('Thumbnail callbacks are not allowed in templates.');
++            }
++        }
++    }
++
+     protected function getMediaConfigHtml(Config $thumbConfig, Image $image, array $options, bool $isAutoFormat): string
+     {
+         $html = '';
+@@ -289,6 +303,8 @@ final class Thumbnail implements ThumbnailInterface
+ 
+     public function getImageTag(array $options = [], array $removeAttributes = []): string
+     {
++        $this->assertNoTemplateCallbacks($options);
++
+         /** @var Image $image */
+         $image = $this->getAsset();
+         $attributes = $options['imgAttributes'] ?? [];

@@ -52,14 +52,14 @@ final class CompositeIndexLegacyKeyTest extends \PHPUnit\Framework\TestCase
                 [$this->index('', ['a']), $this->index('poc_idx', ['a), DROP COLUMN `c` -- '])],
             );
             $this->fail('Injected column was accepted.');
-        } catch (\InvalidArgumentException) {
+        } catch (\Pimcore\Model\Element\ValidationException) {
             $this->assertSame(['oo_id', 'a', 'b', 'c'], $this->columnNames());
         }
     }
 
     public function testInjectedKeyIsStillRejected(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->classDao()->updateCompositeIndices(
             self::TABLE,

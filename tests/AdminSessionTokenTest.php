@@ -7,6 +7,7 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 #[\PHPUnit\Framework\Attributes\Group('CVE-2026-58401')]
 final class AdminSessionTokenTest extends \PHPUnit\Framework\TestCase
 {
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\FactoryClassOverride;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\RejectedSerializedPayloads;
 
     private const USERNAME = 'pd-sec-session-user';
@@ -17,6 +18,16 @@ final class AdminSessionTokenTest extends \PHPUnit\Framework\TestCase
      * @var array<string, mixed>
      */
     private array $originalSystemConfiguration = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        \Pimcore\Model\User::getByName(self::USERNAME)?->delete();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        \Pimcore\Model\User::getByName(self::USERNAME)?->delete();
+    }
 
     protected function setUp(): void
     {
@@ -34,6 +45,7 @@ final class AdminSessionTokenTest extends \PHPUnit\Framework\TestCase
 
     protected function tearDown(): void
     {
+        $this->restoreModelClassOverrides();
         \Pimcore\Config::setSystemConfiguration($this->originalSystemConfiguration);
         $this->deleteUser();
         $this->resetCanary();
@@ -176,7 +188,7 @@ final class AdminSessionTokenTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($this->user->getId(), $authenticated->getId());
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('rejectedSerializedPayloadProvider')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('rejectedPayloadSampleProvider')]
     public function testPayloadNamingClassOutsideAllowlistIsRejectedBeforeUnserialize(string $payload): void
     {
         $result = (new \ReflectionMethod(\Pimcore\Tool\Authentication::class, 'safelyUnserialize'))->invoke(null, $payload);
@@ -227,6 +239,84 @@ final class AdminSessionTokenTest extends \PHPUnit\Framework\TestCase
 
         $this->assertInstanceOf(\Pimcore\Model\User::class, $authenticated);
         $this->assertSame($this->user->getId(), $authenticated->getId());
+    }
+
+    public function testTokenHoldingClassOverrideOfWorkspaceAuthenticates(): void
+    {
+        $this->overrideModelClass(\Pimcore\Model\User\Workspace\DataObject::class, \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenWorkspaceObject::class);
+        $workspace = new \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenWorkspaceObject();
+        $workspace->setCid(1);
+        $workspace->setCpath('/');
+        $user = \Pimcore\Model\User::getById($this->user->getId());
+        $user->setAdmin(false);
+        $user->setWorkspacesObject([$workspace]);
+        $serialized = serialize($this->tokenFor($user));
+        $this->assertStringContainsString('"' . \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenWorkspaceObject::class . '"', $serialized);
+
+        $authenticated = \Pimcore\Tool\Authentication::authenticateSession($this->requestWithSessionToken($serialized));
+
+        $this->assertInstanceOf(\Pimcore\Model\User::class, $authenticated);
+        $this->assertSame($this->user->getId(), $authenticated->getId());
+    }
+
+    /**
+     * @return array<string, array{list<array{string, string}>}>
+     */
+    public static function unmappedWorkspaceSubclassProvider(): array
+    {
+        return [
+            'no override registered' => [[]],
+            'override registered for another workspace class' => [[[\Pimcore\Model\User\Workspace\Asset::class, \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenWorkspaceObject::class]]],
+        ];
+    }
+
+    /**
+     * @param list<array{string, string}> $overrides
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unmappedWorkspaceSubclassProvider')]
+    public function testWorkspaceSubclassWithoutOverrideForItsParentIsRejected(array $overrides): void
+    {
+        foreach ($overrides as [$source, $target]) {
+            $this->overrideModelClass($source, $target);
+        }
+        $workspace = new \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenWorkspaceObject();
+        $workspace->setCid(1);
+        $workspace->setCpath('/');
+        $user = \Pimcore\Model\User::getById($this->user->getId());
+        $user->setAdmin(false);
+        $user->setWorkspacesObject([$workspace]);
+
+        $authenticated = \Pimcore\Tool\Authentication::authenticateSession($this->requestWithSessionToken(serialize($this->tokenFor($user))));
+
+        $this->assertNull($authenticated);
+    }
+
+    public function testTokenAttributeHoldingObjectLikeTextAuthenticates(): void
+    {
+        $token = $this->tokenFor($this->user);
+        $token->setAttribute('note', 'O:4:"Evil":0:{}');
+
+        $authenticated = \Pimcore\Tool\Authentication::authenticateSession($this->requestWithSessionToken(serialize($token)));
+
+        $this->assertInstanceOf(\Pimcore\Model\User::class, $authenticated);
+        $this->assertSame($this->user->getId(), $authenticated->getId());
+    }
+
+    public function testLeadingBackslashEntryNeverYieldsIncompleteClassInToken(): void
+    {
+        $this->configureSessionTokenAllowedClasses(['\\' . \Portadesign\PimcoreSecurityPatches\Tests\Support\CustomSessionToken::class]);
+        $token = new \Portadesign\PimcoreSecurityPatches\Tests\Support\CustomSessionToken();
+        $token->setUser(new \Pimcore\Security\User\User($this->user));
+
+        $result = (new \ReflectionMethod(\Pimcore\Tool\Authentication::class, 'safelyUnserialize'))->invoke(null, serialize($token));
+
+        $this->assertInstanceOf(\Portadesign\PimcoreSecurityPatches\Tests\Support\CustomSessionToken::class, $result);
+        $this->assertSame($this->user->getId(), $result->getUser()->getUser()->getId());
+    }
+
+    private function tokenFor(\Pimcore\Model\User $user): \Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken
+    {
+        return new \Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken(new \Pimcore\Security\User\User($user), 'pimcore_admin', []);
     }
 
     private function requestWithSessionToken(string $serializedToken): \Symfony\Component\HttpFoundation\Request
