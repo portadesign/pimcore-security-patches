@@ -41,28 +41,28 @@ final class NotificationFilterPropertyTest extends \PHPUnit\Framework\TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('injectedPropertyProvider')]
     public function testUnknownPropertyIsRejected(mixed $type, mixed $property, mixed $operator): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->parse([['type' => $type, 'property' => $property, 'operator' => $operator, 'value' => '2020-01-01']]);
     }
 
     public function testNonStringPropertyIsRejected(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->parse([['type' => 'string', 'property' => ['title'], 'operator' => 'like', 'value' => 'x']]);
     }
 
     public function testIntegerZeroPropertyIsRejected(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->parse([['type' => 'string', 'property' => 0, 'operator' => 'like', 'value' => 'x']]);
     }
 
     public function testMissingPropertyIsRejected(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->parse([['type' => 'string', 'operator' => 'like', 'value' => 'x']]);
     }
@@ -106,7 +106,7 @@ final class NotificationFilterPropertyTest extends \PHPUnit\Framework\TestCase
             'filter' => json_encode([['type' => 'string', 'property' => '(SELECT 1)-- -', 'operator' => 'like', 'value' => 'x']], JSON_THROW_ON_ERROR),
         ]);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $controller->findAllAction($request, $this->service());
     }

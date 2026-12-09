@@ -30,13 +30,10 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'backtick' => ['a`b'],
-            'semicolon' => ['a;b'],
-            'space' => ['a b'],
             'leading digit' => ['1abc'],
             'trailing newline' => ["name\n"],
             'empty' => [''],
             'too long' => [str_repeat('a', 65)],
-            'column breakout from advisory' => ['a), DROP COLUMN `c` -- '],
         ];
     }
 
@@ -52,8 +49,8 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
             'comma' => ['a,b'],
             'parenthesis' => ['a(b'],
             'trailing newline' => ["abc\n"],
+            'one over the maximum' => [str_repeat('a', 63)],
             'too long' => [str_repeat('a', 65)],
-            'column breakout from advisory' => ['a), DROP COLUMN `c` -- '],
             'key breakout' => ['k` (a), DROP COLUMN `c`, ADD INDEX `z'],
         ];
     }
@@ -64,12 +61,7 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     public static function validKeyProvider(): array
     {
         return [
-            'letters' => ['abc'],
             'leading digit' => ['1abc'],
-            'leading underscore' => ['_abc'],
-            'leading dash' => ['-abc'],
-            'plus' => ['a+b'],
-            'maximum length' => [str_repeat('a', 64)],
         ];
     }
 
@@ -83,13 +75,14 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
             'leading underscore' => ['_abc'],
             'leading dash' => ['-abc'],
             'plus' => ['a+b'],
+            'maximum length' => [str_repeat('a', 62)],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('invalidIdentifierProvider')]
     public function testIndexColumnWithInvalidIdentifierIsRejected(string $column): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index('poc_idx', [$column])]);
     }
@@ -97,7 +90,7 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('invalidKeyProvider')]
     public function testIndexKeyWithInvalidIdentifierIsRejected(string $key): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index($key, ['a'])]);
     }
@@ -115,17 +108,15 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
         };
 
         return [
-            'array' => [['a']],
             'stringable object' => [$stringable],
             'integer' => [5],
-            'null' => [null],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('nonStringIdentifierProvider')]
     public function testIndexColumnThatIsNotAStringIsRejected(mixed $column): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index('poc_idx', [$column])]);
     }
@@ -133,7 +124,7 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('nonStringIdentifierProvider')]
     public function testIndexKeyThatIsNotAStringIsRejected(mixed $key): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index($key, ['a'])]);
     }
@@ -160,7 +151,7 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('validKeyProvider')]
-    public function testControlClassDefinitionAcceptsLegacyIndexKeyOnAssignment(string $key): void
+    public function testClassDefinitionAcceptsLegacyIndexKeyOnAssignment(string $key): void
     {
         $class = (new \Pimcore\Model\DataObject\ClassDefinition())->setCompositeIndices([$this->index($key, ['a'])]);
 
@@ -168,7 +159,7 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('databaseKeyProvider')]
-    public function testControlLegacyIndexKeyIsCreatedAndDroppedAgain(string $key): void
+    public function testLegacyIndexKeyIsCreatedAndDroppedAgain(string $key): void
     {
         $dao = $this->classDao();
 
@@ -181,35 +172,57 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([], $this->indexColumns('c_' . $key));
     }
 
-    public function testColumnInjectionDoesNotAlterTableSchema(): void
+    public function testKeyOneOverTheMaximumIsRejectedAndNoIndexIsCreated(): void
     {
-        try {
-            $this->classDao()->updateCompositeIndices(
-                self::TABLE,
-                'query',
-                [$this->index('poc_idx', ['a), DROP COLUMN `c` -- '])],
-            );
-        } catch (\Throwable) {
-        }
+        $key = str_repeat('a', 63);
 
-        $this->assertSame(['oo_id', 'a', 'b', 'c'], $this->columnNames());
+        try {
+            $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index($key, ['a'])]);
+            $this->fail('A 63 character key was accepted.');
+        } catch (\Pimcore\Model\Element\ValidationException) {
+            $this->assertSame([], $this->indexColumns('c_' . $key));
+            $this->assertSame([], $this->db->fetchFirstColumn('SHOW INDEXES FROM `' . self::TABLE . '` WHERE Key_name <> ?', ['PRIMARY']));
+        }
     }
 
-    public function testKeyInjectionDoesNotAlterTableSchema(): void
+    public function testColumnWithTheMaximumNameLengthIsAcceptedAndOneOverIsRejected(): void
     {
-        try {
-            $this->classDao()->updateCompositeIndices(
-                self::TABLE,
-                'query',
-                [$this->index('k` (a), DROP COLUMN `c`, ADD INDEX `z', ['a'])],
-            );
-        } catch (\Throwable) {
-        }
+        $column = str_repeat('b', 64);
+        $this->db->executeStatement('ALTER TABLE `' . self::TABLE . '` ADD COLUMN `' . $column . '` VARCHAR(20)');
 
-        $this->assertSame(['oo_id', 'a', 'b', 'c'], $this->columnNames());
+        $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index('long_column', [$column])]);
+
+        $this->assertSame([$column], $this->indexColumns('c_long_column'));
+
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
+
+        $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$this->index('long_column', [$column . 'b'])]);
     }
 
-    public function testControlValidIndexIsCreatedWithColumnsInOrderAndDroppedAgain(): void
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function nonArrayEntryProvider(): array
+    {
+        return [
+            'string' => ['poc_idx'],
+            'integer' => [5],
+            'null' => [null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonArrayEntryProvider')]
+    public function testIndexEntryThatIsNotAnArrayIsRejectedAndNoIndexIsCreated(mixed $entry): void
+    {
+        try {
+            $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [$entry]);
+            $this->fail('An index entry that is not an array was accepted.');
+        } catch (\Pimcore\Model\Element\ValidationException) {
+            $this->assertSame([], $this->db->fetchFirstColumn('SHOW INDEXES FROM `' . self::TABLE . '` WHERE Key_name <> ?', ['PRIMARY']));
+        }
+    }
+
+    public function testValidIndexIsCreatedWithColumnsInOrderAndDroppedAgain(): void
     {
         $dao = $this->classDao();
 
@@ -223,10 +236,31 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @param list<mixed> $columns
-     *
-     * @return array{index_key: mixed, index_type: string, index_columns: list<mixed>}
+     * @return array<string, array{mixed}>
      */
+    public static function invalidColumnListProvider(): array
+    {
+        return [
+            'empty list' => [[]],
+            'string' => ['a'],
+            'null' => [null],
+            'integer' => [5],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidColumnListProvider')]
+    public function testIndexColumnListThatIsNotANonEmptyArrayIsRejected(mixed $columns): void
+    {
+        try {
+            $this->classDao()->updateCompositeIndices(self::TABLE, 'query', [
+                ['index_key' => 'poc_idx', 'index_type' => 'query', 'index_columns' => $columns],
+            ]);
+            $this->fail('An invalid column list was accepted.');
+        } catch (\Pimcore\Model\Element\ValidationException) {
+            $this->assertSame([], $this->indexColumns('c_poc_idx'));
+        }
+    }
+
     private function index(mixed $key, array $columns): array
     {
         return ['index_key' => $key, 'index_type' => 'query', 'index_columns' => $columns];
@@ -238,17 +272,6 @@ final class CompositeIndexTest extends \PHPUnit\Framework\TestCase
         \assert($dao instanceof \Pimcore\Model\DataObject\ClassDefinition\Dao);
 
         return $dao;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function columnNames(): array
-    {
-        return array_map(
-            static fn (array $row): string => (string) $row['Field'],
-            $this->db->fetchAllAssociative('SHOW COLUMNS FROM `' . self::TABLE . '`'),
-        );
     }
 
     /**

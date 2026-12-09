@@ -7,11 +7,22 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 #[\PHPUnit\Framework\Attributes\Group('CVE-2026-11407')]
 final class TwigSandboxThumbnailTest extends \PHPUnit\Framework\TestCase
 {
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\P3MessengerQueueBaseline;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\P3SandboxRendering;
+
+    private const THUMBNAIL_NAME = 'pd-sec-sandbox-thumbnail';
+
+    protected function setUp(): void
+    {
+        $this->recordMessengerQueueBaseline();
+        $this->removeThumbnail();
+    }
 
     protected function tearDown(): void
     {
         $this->disableSandbox();
+        $this->removeThumbnail();
+        $this->purgeMessengerQueueSinceBaseline();
     }
 
     /**
@@ -20,10 +31,8 @@ final class TwigSandboxThumbnailTest extends \PHPUnit\Framework\TestCase
     public static function arrayThumbnailProvider(): array
     {
         return [
-            'new style array config' => ["{{ image.getThumbnail({'items': []}).getConfig().getFormat() }}"],
             'new style array config with a transformation' => ["{{ image.getThumbnail({'items': [{'method': 'addOverlay', 'arguments': {'image': '../../../../etc/hostname'}}]}).getConfig().getFormat() }}"],
             'legacy array config' => ["{{ image.getThumbnail({'width': 100}).getConfig().getFormat() }}"],
-            'thumbnail config helper' => ["{{ image.getThumbnailConfig({'width': 100}).getFormat() }}"],
         ];
     }
 
@@ -43,6 +52,24 @@ final class TwigSandboxThumbnailTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('pimcore-system-treepreview', $rendered);
     }
 
+    public function testControlEmptyArrayThumbnailConfigStaysAllowedInsideTheSandbox(): void
+    {
+        $rendered = $this->renderSandboxed("{{ image.getThumbnail({}).getConfig().getFormat() }}", ['image' => new \Pimcore\Model\Asset\Image()]);
+
+        $this->assertSame(\Pimcore\Model\Asset\Image\Thumbnail\Config::getByAutoDetect([])->getFormat(), $rendered);
+    }
+
+    public function testControlThumbnailConfiguredByNameStaysAllowedInsideTheSandbox(): void
+    {
+        $config = new \Pimcore\Model\Asset\Image\Thumbnail\Config();
+        $config->setName(self::THUMBNAIL_NAME);
+        $config->save();
+
+        $rendered = $this->renderSandboxed("{{ image.getThumbnail('" . self::THUMBNAIL_NAME . "').getConfig().getName() }}", ['image' => new \Pimcore\Model\Asset\Image()]);
+
+        $this->assertSame(self::THUMBNAIL_NAME, $rendered);
+    }
+
     public function testControlArrayThumbnailConfigStaysAllowedOutsideTheSandbox(): void
     {
         $config = \Pimcore\Model\Asset\Image\Thumbnail\Config::getByAutoDetect(['width' => 100]);
@@ -57,14 +84,12 @@ final class TwigSandboxThumbnailTest extends \PHPUnit\Framework\TestCase
         );
     }
 
-    public function testControlArrayThumbnailConfigWorksAgainAfterASandboxedRender(): void
+    private function removeThumbnail(): void
     {
-        $this->assertSandboxBlocks("{{ image.getThumbnail({'width': 100}).getConfig().getFormat() }}", \Twig\Sandbox\SecurityError::class, ['image' => new \Pimcore\Model\Asset\Image()]);
-        $this->disableSandbox();
+        $existing = \Pimcore\Model\Asset\Image\Thumbnail\Config::getByName(self::THUMBNAIL_NAME);
 
-        $this->assertInstanceOf(
-            \Pimcore\Model\Asset\Image\Thumbnail\Config::class,
-            \Pimcore\Model\Asset\Image\Thumbnail\Config::getByAutoDetect(['width' => 100]),
-        );
+        if ($existing instanceof \Pimcore\Model\Asset\Image\Thumbnail\Config) {
+            $existing->delete();
+        }
     }
 }

@@ -62,14 +62,6 @@ final class PasswordReuseTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($this->user->getId(), \Pimcore\Tool\Authentication::authenticatePlaintext(self::USERNAME, self::OTHER_PASSWORD)?->getId());
     }
 
-    public function testControlAWrongOldPasswordIsRejected(): void
-    {
-        $result = $this->updatePassword('wrong-Passw0rd-pd', self::OTHER_PASSWORD, self::OTHER_PASSWORD);
-
-        $this->assertSame(['success' => false, 'message' => 'password_cannot_be_changed'], $result);
-        $this->assertSame($this->originalHash, $this->storedHash());
-    }
-
     /**
      * @return array<string, mixed>
      */

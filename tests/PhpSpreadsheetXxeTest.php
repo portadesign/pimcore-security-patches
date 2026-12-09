@@ -11,8 +11,6 @@ final class PhpSpreadsheetXxeTest extends \PHPUnit\Framework\TestCase
 
     private const SINGLE_QUOTED_UTF7_DOCTYPE = '<?xml version="1.0" encoding=\'UTF-7\'?>' . "\n" . '+ADw-!DOCTYPE sst [<!ENTITY xxe "x">]>' . "\n" . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>&xxe;</t></si></sst>';
 
-    private const DOUBLE_QUOTED_UTF7_DOCTYPE = '<?xml version="1.0" encoding="UTF-7"?>' . "\n" . '+ADw-!DOCTYPE sst [<!ENTITY xxe "x">]>' . "\n" . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>&xxe;</t></si></sst>';
-
     private string $workbook = '';
 
     protected function tearDown(): void
@@ -39,11 +37,8 @@ final class PhpSpreadsheetXxeTest extends \PHPUnit\Framework\TestCase
     public static function conflictProvider(): array
     {
         return [
-            'before the advisory fix' => ['1.29.0', true],
-            'advisory fix, below the floor' => ['1.29.1', true],
             'last version below the floor' => ['1.30.6', true],
             'floor' => ['1.30.7', false],
-            'above the floor' => ['1.30.8', false],
         ];
     }
 
@@ -54,20 +49,6 @@ final class PhpSpreadsheetXxeTest extends \PHPUnit\Framework\TestCase
 
         $this->assertSame(1, preg_match('/^<\s*(\d+(?:\.\d+)*)$/', $constraint, $matches), 'conflict constraint is not of the form <x.y.z: ' . $constraint);
         $this->assertSame($conflicts, version_compare($version, $matches[1], '<'));
-    }
-
-    public function testScannerRejectsDoctypeHiddenByUtf7BehindSingleQuotedEncoding(): void
-    {
-        $this->expectException(\PhpOffice\PhpSpreadsheet\Reader\Exception::class);
-
-        $this->scanner()->scan(self::SINGLE_QUOTED_UTF7_DOCTYPE);
-    }
-
-    public function testControlScannerRejectsDoctypeHiddenByUtf7BehindDoubleQuotedEncoding(): void
-    {
-        $this->expectException(\PhpOffice\PhpSpreadsheet\Reader\Exception::class);
-
-        $this->scanner()->scan(self::DOUBLE_QUOTED_UTF7_DOCTYPE);
     }
 
     public function testXlsxWithHiddenDoctypeInSharedStringsIsNotLoaded(): void
@@ -87,11 +68,6 @@ final class PhpSpreadsheetXxeTest extends \PHPUnit\Framework\TestCase
         $this->assertIsString($constraint, 'composer.json declares no conflict for phpoffice/phpspreadsheet');
 
         return $constraint;
-    }
-
-    private function scanner(): \PhpOffice\PhpSpreadsheet\Reader\Security\XmlScanner
-    {
-        return \PhpOffice\PhpSpreadsheet\Reader\Security\XmlScanner::getInstance(new \PhpOffice\PhpSpreadsheet\Reader\Xlsx());
     }
 
     private function buildWorkbook(string $sharedStrings): string

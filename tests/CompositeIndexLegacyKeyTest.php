@@ -23,7 +23,7 @@ final class CompositeIndexLegacyKeyTest extends \PHPUnit\Framework\TestCase
         $this->db->executeStatement('DROP TABLE IF EXISTS `' . self::TABLE . '`');
     }
 
-    public function testControlDefinitionWithEmptyIndexKeyStillLoads(): void
+    public function testDefinitionWithEmptyIndexKeyStillLoads(): void
     {
         $class = \Pimcore\Model\DataObject\ClassDefinition::__set_state([
             'name' => 'PdSecLegacy',
@@ -32,18 +32,6 @@ final class CompositeIndexLegacyKeyTest extends \PHPUnit\Framework\TestCase
 
         $this->assertCount(1, $class->getCompositeIndices());
         $this->assertSame('', $class->getCompositeIndices()[0]['index_key']);
-    }
-
-    public function testControlDefinitionWithHostileIndexKeyStillLoads(): void
-    {
-        $key = 'k` (a), DROP COLUMN `c`, ADD INDEX `z';
-
-        $class = \Pimcore\Model\DataObject\ClassDefinition::__set_state([
-            'name' => 'PdSecLegacy',
-            'compositeIndices' => [$this->index($key, ['a'])],
-        ]);
-
-        $this->assertSame($key, $class->getCompositeIndices()[0]['index_key']);
     }
 
     public function testSavingEmptyIndexKeyExecutesNoSqlForThatIndex(): void
@@ -64,14 +52,14 @@ final class CompositeIndexLegacyKeyTest extends \PHPUnit\Framework\TestCase
                 [$this->index('', ['a']), $this->index('poc_idx', ['a), DROP COLUMN `c` -- '])],
             );
             $this->fail('Injected column was accepted.');
-        } catch (\InvalidArgumentException) {
+        } catch (\Pimcore\Model\Element\ValidationException) {
             $this->assertSame(['oo_id', 'a', 'b', 'c'], $this->columnNames());
         }
     }
 
     public function testInjectedKeyIsStillRejected(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Pimcore\Model\Element\ValidationException::class);
 
         $this->classDao()->updateCompositeIndices(
             self::TABLE,

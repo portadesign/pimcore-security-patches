@@ -74,6 +74,13 @@ final class FieldNameValidationTest extends \PHPUnit\Framework\TestCase
         (new \Pimcore\Model\DataObject\ClassDefinition\Data\Input())->setName($name);
     }
 
+    public function testSetNameRejectsANameThatIsNotAString(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new \Pimcore\Model\DataObject\ClassDefinition\Data\Input())->setName(['a']);
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('invalidNameProvider')]
     public function testSetValuesRejectsInvalidFieldName(string $name): void
     {
@@ -226,7 +233,8 @@ final class FieldNameValidationTest extends \PHPUnit\Framework\TestCase
             static fn (string $file): string => substr(basename($file, '.php'), strlen('definition_')),
             glob(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_*.php') ?: [],
         );
-        $this->assertCount(22, $names);
+        $names = array_values(array_filter($names, static fn (string $name): bool => !str_starts_with($name, 'PdSec')));
+        $this->assertContains('Car', $names);
 
         $loaded = [];
         foreach ($names as $name) {
@@ -238,7 +246,7 @@ final class FieldNameValidationTest extends \PHPUnit\Framework\TestCase
             }
         }
 
-        $this->assertCount(22, $loaded);
+        $this->assertSame(array_keys($loaded), array_values(array_intersect($names, array_keys($loaded))));
         $this->assertContains('series', $loaded['Car']);
     }
 
@@ -274,6 +282,30 @@ final class FieldNameValidationTest extends \PHPUnit\Framework\TestCase
         $this->ddlDao()->indexField($field, self::TABLE);
 
         $this->assertSame(['oo_id', 'a', 'keep'], $this->columnNames());
+    }
+
+    public function testAddIndexToMultiColumnFieldKeepsFieldNameInsideIdentifier(): void
+    {
+        $this->db->executeStatement('CREATE TABLE `' . self::TABLE . '` (oo_id INT NOT NULL PRIMARY KEY, `a__value` VARCHAR(5), `keep` VARCHAR(5))');
+        $field = new \Pimcore\Model\DataObject\ClassDefinition\Data\QuantityValue();
+        $field->setIndex(true);
+        (new \ReflectionProperty(\Pimcore\Model\DataObject\ClassDefinition\Data::class, 'name'))->setValue($field, "a__value), DROP COLUMN `keep` -- ");
+
+        $this->ddlDao()->indexField($field, self::TABLE);
+
+        $this->assertSame(['oo_id', 'a__value', 'keep'], $this->columnNames());
+    }
+
+    public function testModifyOfAnExistingColumnKeepsItsNameInsideOneIdentifier(): void
+    {
+        $hostile = 'x` INT, DROP COLUMN `keep` -- z';
+        $this->db->executeStatement(
+            'CREATE TABLE `' . self::TABLE . '` (oo_id INT NOT NULL PRIMARY KEY, `x` VARCHAR(5), `keep` VARCHAR(5), `' . str_replace('`', '``', $hostile) . '` VARCHAR(5))'
+        );
+
+        $this->ddlDao()->addColumn(self::TABLE, $hostile, 'varchar(10)');
+
+        $this->assertSame(['oo_id', 'x', 'keep', $hostile], $this->columnNames());
     }
 
     public function testControlAddModifyColumnCreatesRegularColumn(): void

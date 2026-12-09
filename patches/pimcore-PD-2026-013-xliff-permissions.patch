@@ -1,0 +1,146 @@
+ID: PD-2026-013 (no public advisory, Portadesign hardening; 11.5 id PD-2026-013)
+Package: pimcore/pimcore
+Requires: pimcore-CVE-2026-45703-wordexport-view-permission.patch, pimcore-PD-2026-004-path-disclosure.patch (view and lView filtering of the export, export/download id format and user binding)
+Verified: 10.6.9
+Summary: 10.6.9 checks no permission on the XLIFF export and import routes; XLIFF export, download, upload and every import step now need the translations permission (403), like the Word export (CVE-2026-45703 patch). An XLIFF import step needs publish on a published element (save on an unpublished document or data object), properties, settings or rename when the file carries property, page settings or key attributes, and lEdit for the target language of a data object; a refused step returns 403 and leaves the element unchanged. Upload and import ids must match [a-z0-9]+ (400 otherwise, also for a non-numeric step) and the uploaded file is bound to the requesting user (<userId>_<id>.xliff), so an import step for an upload id the user does not own answers 404.
+
+diff --git a/bundles/AdminBundle/Controller/Admin/TranslationController.php b/bundles/AdminBundle/Controller/Admin/TranslationController.php
+index a8b82b7..4e9ec17 100644
+--- a/bundles/AdminBundle/Controller/Admin/TranslationController.php
++++ b/bundles/AdminBundle/Controller/Admin/TranslationController.php
+@@ -862,6 +862,7 @@ class TranslationController extends AdminAbstractController
+         $data = $this->decodeJson($request->get('data'));
+         $source = $request->get('source');
+         $target = $request->get('target');
++        $this->checkPermission('translations');
+ 
+         $translationItems = new TranslationItemCollection();
+ 
+@@ -910,12 +911,15 @@ class TranslationController extends AdminAbstractController
+      */
+     public function xliffImportUploadAction(Request $request, ImportDataExtractorInterface $importDataExtractor)
+     {
++        $this->checkPermission('translations');
++
+         $jobs = [];
+         $id = uniqid();
+-        $importFile = $importDataExtractor->getImportFilePath($id);
++        $fileId = $this->getUserFileId($id);
++        $importFile = $importDataExtractor->getImportFilePath($fileId);
+         copy($_FILES['file']['tmp_name'], $importFile);
+ 
+-        $steps = $importDataExtractor->countSteps($id);
++        $steps = $importDataExtractor->countSteps($fileId);
+ 
+         for ($i = 0; $i < $steps; $i++) {
+             $jobs[] = [[
+@@ -953,16 +957,29 @@ class TranslationController extends AdminAbstractController
+      */
+     public function xliffImportElementAction(Request $request, ImportDataExtractorInterface $importDataExtractor, ImporterServiceInterface $importerService)
+     {
+-        $id = $request->get('id');
++        $this->checkPermission('translations');
++
++        $id = $this->getUserFileId($request->get('id'));
+         $step = $request->get('step');
+ 
++        if (!is_numeric($step)) {
++            throw new BadRequestHttpException('Invalid step');
++        }
++
++        if (!is_file($importDataExtractor->getImportFilePath($id))) {
++            throw $this->createNotFoundException('Import file not found');
++        }
++
+         try {
+-            $attributeSet = $importDataExtractor->extractElement($id, $step);
++            $attributeSet = $importDataExtractor->extractElement($id, (int) $step);
+             if ($attributeSet) {
++                $this->assertImportAllowed($attributeSet);
+                 $importerService->import($attributeSet);
+             } else {
+                 Logger::warning(sprintf('Could not resolve element %s', $id));
+             }
++        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
++            throw $e;
+         } catch (\Exception $e) {
+             Logger::err($e->getMessage());
+ 
+@@ -977,6 +994,77 @@ class TranslationController extends AdminAbstractController
+         ]);
+     }
+ 
++    /**
++     * @param mixed $id
++     */
++    private function getUserFileId($id): string
++    {
++        if (!is_string($id) || !preg_match('/^[a-z0-9]+$/D', $id)) {
++            throw new BadRequestHttpException('Invalid import ID format');
++        }
++
++        return $this->getAdminUser()?->getId() . '_' . $id;
++    }
++
++    private function assertImportAllowed(\Pimcore\Translation\AttributeSet\AttributeSet $attributeSet): void
++    {
++        $element = $attributeSet->getTranslationItem()->getElement();
++        if (!$element instanceof Element\ElementInterface) {
++            return;
++        }
++
++        $user = $this->getAdminUser();
++        $published = !($element instanceof Document || $element instanceof DataObject\Concrete) || $element->isPublished();
++        $permissions = [$published ? 'publish' : 'save'];
++
++        foreach ($attributeSet->getAttributes() as $attribute) {
++            $permissions[] = match ($attribute->getType()) {
++                \Pimcore\Translation\AttributeSet\Attribute::TYPE_PROPERTY => 'properties',
++                \Pimcore\Translation\AttributeSet\Attribute::TYPE_SETTINGS => 'settings',
++                \Pimcore\Translation\AttributeSet\Attribute::TYPE_ELEMENT_KEY => 'rename',
++                default => $permissions[0],
++            };
++        }
++
++        foreach (array_unique($permissions) as $permission) {
++            if (!$element->isAllowed($permission, $user)) {
++                throw $this->createAccessDeniedHttpException(sprintf('Missing "%s" permission', $permission));
++            }
++        }
++
++        if ($element instanceof DataObject\Concrete) {
++            foreach ($attributeSet->getTargetLanguages() as $targetLanguage) {
++                if (!$this->isLanguageAllowed($element, 'lEdit', (string) $targetLanguage)) {
++                    throw $this->createAccessDeniedHttpException(sprintf('Missing "lEdit" permission for %s', $targetLanguage));
++                }
++            }
++        }
++    }
++
++    private function isLanguageAllowed(DataObject\Concrete $object, string $permission, string $language): bool
++    {
++        $user = $this->getAdminUser();
++        if (!$user instanceof \Pimcore\Model\User) {
++            return false;
++        }
++
++        if ($user->isAdmin()) {
++            return true;
++        }
++
++        $allowedLanguages = DataObject\Service::getLanguagePermissions($object, $user, $permission);
++        if ($allowedLanguages === null) {
++            return true;
++        }
++
++        $locale = str_replace('-', '_', $language);
++        if (!Tool::isValidLanguage($locale)) {
++            $locale = (string) \Locale::getPrimaryLanguage($locale);
++        }
++
++        return isset($allowedLanguages[$locale]);
++    }
++
+     /**
+      * @Route("/word-export", name="pimcore_admin_translation_wordexport", methods={"POST"})
+      *

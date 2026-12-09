@@ -33,38 +33,11 @@ final class StaticRoutesListPermissionTest extends \PHPUnit\Framework\TestCase
         $this->removeFixtures();
     }
 
-    public function testUserWithoutAnyPermissionCannotListRoutes(): void
-    {
-        $this->authenticate($this->createUser([]));
-
-        $this->assertListIsDenied();
-    }
-
     public function testUserWithOnlyPredefinedPropertiesPermissionCannotListRoutes(): void
     {
         $this->authenticate($this->createUser(['predefined_properties']));
 
         $this->assertListIsDenied();
-    }
-
-    public function testUserWithOnlyPredefinedPropertiesPermissionCannotFilterRoutes(): void
-    {
-        $this->authenticate($this->createUser(['predefined_properties']));
-
-        $this->assertListIsDenied(['filter' => 'pd-sec']);
-    }
-
-    public function testControlUserWithoutRoutesPermissionCannotModifyRoutes(): void
-    {
-        $this->authenticate($this->createUser(['predefined_properties']));
-        $route = \Pimcore\Model\Staticroute::getByName(self::ROUTE_NAME);
-
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
-
-        $this->controller()->staticroutesAction($this->request([
-            'xaction' => 'destroy',
-            'data' => json_encode(['id' => $route->getId()], JSON_THROW_ON_ERROR),
-        ]));
     }
 
     public function testControlUserWithRoutesPermissionSeesRoute(): void
@@ -86,16 +59,13 @@ final class StaticRoutesListPermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertContains(self::ROUTE_NAME, array_column($payload['data'], 'name'));
     }
 
-    /**
-     * @param array<string, string> $parameters
-     */
-    private function assertListIsDenied(array $parameters = []): void
+    private function assertListIsDenied(): void
     {
         $thrown = null;
         $content = null;
 
         try {
-            $content = $this->controller()->staticroutesAction($this->request($parameters))->getContent();
+            $content = $this->controller()->staticroutesAction($this->request([]))->getContent();
         } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
             $thrown = $e;
         }

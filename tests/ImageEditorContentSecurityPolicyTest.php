@@ -8,6 +8,7 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 final class ImageEditorContentSecurityPolicyTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminUserSession;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\HostResidueGuard;
 
     private const USERNAME = 'pd-sec-csp-admin';
 
@@ -17,11 +18,8 @@ final class ImageEditorContentSecurityPolicyTest extends \PHPUnit\Framework\Test
 
     private \Pimcore\Model\Asset\Image $asset;
 
-    private int $lastMessageId = 0;
-
     protected function setUp(): void
     {
-        $this->lastMessageId = (int) \Pimcore\Db::get()->fetchOne('SELECT COALESCE(MAX(id), 0) FROM messenger_messages');
         $this->removeFixtures();
 
         $user = \Pimcore\Model\User::create([
@@ -37,12 +35,7 @@ final class ImageEditorContentSecurityPolicyTest extends \PHPUnit\Framework\Test
         $asset->setParentId(1);
         $asset->setFilename(self::ASSET_KEY);
         $asset->setData((string) base64_decode(self::PNG, true));
-        \Pimcore\Model\Version::disable();
-        try {
-            $asset->save();
-        } finally {
-            \Pimcore\Model\Version::enable();
-        }
+        $asset->save();
         $this->asset = $asset;
     }
 
@@ -50,7 +43,6 @@ final class ImageEditorContentSecurityPolicyTest extends \PHPUnit\Framework\Test
     {
         $this->authenticate(null);
         $this->removeFixtures();
-        \Pimcore\Db::get()->executeStatement('DELETE FROM messenger_messages WHERE id > ?', [$this->lastMessageId]);
     }
 
     public function testEditorResponseCarriesExactContentSecurityPolicy(): void
@@ -71,22 +63,12 @@ final class ImageEditorContentSecurityPolicyTest extends \PHPUnit\Framework\Test
         $this->assertStringContainsString('<script nonce="' . $this->nonceOf($response) . '">', (string) $response->getContent());
     }
 
-    public function testNonceChangesBetweenResponses(): void
+    public function testNonceIsSixteenRandomBytesAndChangesBetweenResponses(): void
     {
-        $this->assertNotSame($this->nonceOf($this->editor()), $this->nonceOf($this->editor()));
-    }
+        $first = $this->nonceOf($this->editor());
 
-    public function testControlEditorMarkupContainsNoInlineEventHandler(): void
-    {
-        $this->assertSame(0, preg_match('/\son[a-z]+\s*=/i', (string) $this->editor()->getContent()));
-    }
-
-    public function testControlEditorMarkupStillLoadsTheBundleAndTheAsset(): void
-    {
-        $content = (string) $this->editor()->getContent();
-
-        $this->assertStringContainsString('<script src="/bundles/pimcoreadmin/js/lib/minipaint/dist/bundle.js"></script>', $content);
-        $this->assertStringContainsString('<img style="visibility: hidden" id=\'image\' src="/admin/asset/get-asset?id=' . $this->asset->getId() . '" />', $content);
+        $this->assertSame(16, strlen((string) base64_decode($first, true)));
+        $this->assertNotSame($first, $this->nonceOf($this->editor()));
     }
 
     public function testAdminCspListenerKeepsThePolicyOfTheEditor(): void
@@ -100,9 +82,10 @@ final class ImageEditorContentSecurityPolicyTest extends \PHPUnit\Framework\Test
         $this->assertSame($policy, $response->headers->get('Content-Security-Policy'));
     }
 
-    public function testControlAdminCspListenerStillSetsTheAdminPolicyWithoutTheAttribute(): void
+    public function testControlAdminCspListenerStillSetsTheAdminPolicyWhenTheAttributeIsNotTrue(): void
     {
         $request = $this->adminRequest();
+        $request->attributes->set('_pimcore_own_csp', '1');
         $response = new \Symfony\Component\HttpFoundation\Response('other admin response');
 
         $this->runAdminCspListener($request, $response);

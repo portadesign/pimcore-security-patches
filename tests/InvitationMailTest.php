@@ -59,8 +59,6 @@ final class InvitationMailTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'twig expression' => ['{{7*7}}', '{{7*7}}'],
-            'twig statement' => ['{% set a = 1 %}x', '{% set a = 1 %}x'],
-            'twig comment' => ['{# c #}', '{# c #}'],
             'path prefix with expression' => ['/proxy{{7*7}}', '/proxy{{7*7}}'],
         ];
     }

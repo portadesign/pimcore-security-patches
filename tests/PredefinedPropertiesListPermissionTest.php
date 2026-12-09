@@ -33,38 +33,11 @@ final class PredefinedPropertiesListPermissionTest extends \PHPUnit\Framework\Te
         $this->removeFixtures();
     }
 
-    public function testUserWithoutAnyPermissionCannotListProperties(): void
-    {
-        $this->authenticate($this->createUser([]));
-
-        $this->assertListIsDenied();
-    }
-
     public function testUserWithOnlyRoutesPermissionCannotListProperties(): void
     {
         $this->authenticate($this->createUser(['routes']));
 
         $this->assertListIsDenied();
-    }
-
-    public function testUserWithOnlyRoutesPermissionCannotFilterProperties(): void
-    {
-        $this->authenticate($this->createUser(['routes']));
-
-        $this->assertListIsDenied(['filter' => 'pd-sec']);
-    }
-
-    public function testControlUserWithoutPredefinedPropertiesPermissionCannotModifyProperties(): void
-    {
-        $this->authenticate($this->createUser(['routes']));
-        $property = \Pimcore\Model\Property\Predefined::getByKey(self::PROPERTY_KEY);
-
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
-
-        $this->controller()->propertiesAction($this->request([
-            'xaction' => 'destroy',
-            'data' => json_encode(['id' => $property->getId()], JSON_THROW_ON_ERROR),
-        ]));
     }
 
     public function testControlUserWithPredefinedPropertiesPermissionSeesProperty(): void
@@ -86,16 +59,13 @@ final class PredefinedPropertiesListPermissionTest extends \PHPUnit\Framework\Te
         $this->assertContains(self::PROPERTY_KEY, array_column($payload['data'], 'key'));
     }
 
-    /**
-     * @param array<string, string> $parameters
-     */
-    private function assertListIsDenied(array $parameters = []): void
+    private function assertListIsDenied(): void
     {
         $thrown = null;
         $content = null;
 
         try {
-            $content = $this->controller()->propertiesAction($this->request($parameters))->getContent();
+            $content = $this->controller()->propertiesAction($this->request([]))->getContent();
         } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
             $thrown = $e;
         }

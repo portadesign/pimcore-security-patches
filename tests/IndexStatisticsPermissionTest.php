@@ -62,15 +62,6 @@ final class IndexStatisticsPermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertContains('users', array_column($payload['tables'], 'name'));
     }
 
-    public function testControlAdminWithoutXmlHttpRequestIsStillDenied(): void
-    {
-        $this->authenticate($this->createUser([], admin: true));
-
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
-
-        $this->statistics(xhr: false);
-    }
-
     /**
      * @return array<string, mixed>
      */

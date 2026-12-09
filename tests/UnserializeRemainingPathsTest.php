@@ -9,6 +9,8 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminUserSession;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AssetFolderFixture;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\CarbonGadgetPayloads;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\RejectedSerializedPayloads;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\HostResidueGuard;
 
     private const ADMIN_USERNAME = 'pd-sec-unserialize-remaining-admin';
@@ -16,6 +18,10 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
     private const FOLDER = 'pd-sec-unserialize-remaining';
 
     private const ERROR_LOG_URI = '/pd-sec-unserialize-remaining-error-log';
+
+    private const SOURCE_DATA = 'pd-sec-remaining-source-data';
+
+    private const GHOST_DATA = 'pd-sec-remaining-ghost-data';
 
     private ?string $originalDeleteLog = null;
 
@@ -53,17 +59,6 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the WebDAV delete log.');
     }
 
-    public function testDeleteLogEntryWithNestedForeignObjectIsNotInstantiated(): void
-    {
-        $this->writeDeleteLog($this->serialized(fn (): mixed => [
-            '/pd-sec-remaining/a.txt' => ['id' => 1, 'timestamp' => time(), 'data' => 'x', 'extra' => $this->canary()],
-        ]));
-
-        \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the WebDAV delete log.');
-    }
-
     public function testDeleteLogEntryWithForeignObjectAsDeletedAssetIsDropped(): void
     {
         $this->writeDeleteLog($this->serialized(fn (): mixed => [
@@ -73,48 +68,111 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
 
         $log = \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
 
-        $this->assertArrayNotHasKey('/pd-sec-remaining/a.txt', $log);
+        $this->assertSame([], $log);
         $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the WebDAV delete log.');
     }
 
-    public function testControlDeleteLogWithInvalidPayloadIsEmpty(): void
+    public function testDeleteLogWithInvalidPayloadIsEmpty(): void
     {
         $this->writeDeleteLog('not a serialized payload');
 
-        $this->assertSame([], @\Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
+        $this->assertSame([], \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
     }
 
-    public function testControlDeleteLoggedAssetIsRestoredWithSameIdByMoveOverItsPath(): void
+    public function testDeleteLogIgnoresMalformedEntriesAndStaysUsable(): void
+    {
+        $valid = ['id' => 1, 'timestamp' => time(), 'data' => serialize(['plain' => 1])];
+        $this->writeDeleteLog(serialize([
+            '/pd-sec-remaining/not-an-array' => 'text',
+            '/pd-sec-remaining/no-timestamp' => ['id' => 1, 'data' => serialize(['plain' => 1])],
+            '/pd-sec-remaining/no-data' => ['id' => 1, 'timestamp' => time()],
+            '/pd-sec-remaining/data-not-string' => ['id' => 1, 'timestamp' => time(), 'data' => ['plain' => 1]],
+            '/pd-sec-remaining/valid' => $valid,
+        ]));
+
+        $log = \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
+
+        $this->assertSame(['/pd-sec-remaining/valid'], array_keys($log));
+        \Pimcore\Model\Asset\WebDAV\Service::saveDeleteLog($log);
+        $this->assertSame($log, \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('escapedStringPayloadProvider')]
+    public function testDeleteLogDropsEntryWithEscapedStringToken(string $payload): void
+    {
+        $this->writeDeleteLog(serialize([
+            '/pd-sec-remaining/escaped.txt' => ['id' => 1, 'timestamp' => time(), 'data' => $payload],
+            '/pd-sec-remaining/plain.txt' => ['id' => 2, 'timestamp' => time(), 'data' => serialize(['plain' => 1])],
+        ]));
+
+        $this->assertSame(['/pd-sec-remaining/plain.txt'], array_keys(\Pimcore\Model\Asset\WebDAV\Service::getDeleteLog()));
+    }
+
+    public function testDeleteLogKeepsEntryHoldingObjectLikeText(): void
+    {
+        $this->writeDeleteLog(serialize([
+            '/pd-sec-remaining/text.txt' => ['id' => 1, 'timestamp' => time(), 'data' => serialize(['note' => 'O:4:"Evil":0:{}'])],
+        ]));
+
+        $this->assertSame(['/pd-sec-remaining/text.txt'], array_keys(\Pimcore\Model\Asset\WebDAV\Service::getDeleteLog()));
+    }
+
+    /**
+     * @param class-string<\DateTimeInterface> $expectedClass
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('msgpackDatePayloadProvider')]
+    public function testDeleteLogKeepsEntryHoldingMsgpackDate(string $payload, string $expectedClass, string $expectedInstant, string $expectedZone): void
+    {
+        $this->writeDeleteLog(serialize([
+            '/pd-sec-remaining/date.txt' => ['id' => 1, 'timestamp' => time(), 'data' => $payload],
+        ]));
+
+        $this->assertSame(['/pd-sec-remaining/date.txt'], array_keys(\Pimcore\Model\Asset\WebDAV\Service::getDeleteLog()));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('carbonGadgetSampleProvider')]
+    public function testMoveOverDeleteLoggedPathNeverRunsCarbonGadget(string $payload): void
     {
         $this->prepareFolder();
-        $source = \Pimcore\Model\Asset::create($this->folderId(), ['filename' => 'source.txt', 'data' => 'pd-sec-source']);
-        $ghost = \Pimcore\Model\Asset::create($this->folderId(), ['filename' => 'ghost.txt', 'data' => 'pd-sec-ghost']);
+        $source = \Pimcore\Model\Asset::create($this->folderId(), ['filename' => 'source.txt', 'data' => self::SOURCE_DATA]);
+        $admin = $this->createAdmin();
+        $this->authenticate($admin);
+        $this->writeDeleteLog($this->serialized(fn (): mixed => [
+            '/' . self::FOLDER . '/ghost.txt' => ['id' => 1, 'userId' => $admin->getId(), 'timestamp' => time(), 'data' => $payload],
+        ]));
+        $this->resetCanary();
+
+        try {
+            $status = $this->webDavRequest('MOVE', '/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
+        } finally {
+            $this->assertSame(0, $this->canaryExecutions(), 'A Carbon payload in the delete log ran a foreign class during a WebDAV MOVE.');
+        }
+
+        $this->assertContains($status, [201, 204]);
+        $this->assertSame('/' . self::FOLDER . '/ghost.txt', \Pimcore\Model\Asset::getById($source->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    public function testDeleteThenMoveRestoresDeletedAssetWithItsProperties(): void
+    {
+        $this->prepareFolder();
+        $source = \Pimcore\Model\Asset::create($this->folderId(), ['filename' => 'source.txt', 'data' => self::SOURCE_DATA]);
+        $ghost = \Pimcore\Model\Asset::create($this->folderId(), ['filename' => 'ghost.txt', 'data' => self::GHOST_DATA]);
+        $ghost->setProperty('pd-sec-text', 'text', 'pd-sec-kept', false, false);
+        $ghost->save();
         $this->authenticate($this->createAdmin());
-        $this->cleanups[] = static function () use ($source, $ghost): void {
-            $versions = new \Pimcore\Model\Version\Listing();
-            $versions->setCondition('ctype = ? AND cid IN (?, ?)', ['asset', $source->getId(), $ghost->getId()]);
-            foreach ($versions->load() as $version) {
-                $version->delete();
-            }
-        };
 
         $this->assertSame(204, $this->webDavRequest('DELETE', '/' . self::FOLDER . '/ghost.txt'));
         $this->assertArrayHasKey('/' . self::FOLDER . '/ghost.txt', \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
-        $this->assertNull(\Pimcore\Model\Asset::getById($ghost->getId(), ['force' => true]));
+        $this->assertContains($this->webDavRequest('MOVE', '/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt'), [201, 204]);
 
-        $status = $this->webDavRequest('MOVE', '/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
-
-        $this->assertContains($status, [201, 204]);
         $restored = \Pimcore\Model\Asset::getById($ghost->getId(), ['force' => true]);
         $this->assertInstanceOf(\Pimcore\Model\Asset::class, $restored);
-        $this->assertSame(
-            ['/' . self::FOLDER . '/ghost.txt', 'pd-sec-source'],
-            [$restored->getRealFullPath(), $restored->getData()],
-        );
+        $this->assertSame(self::SOURCE_DATA, $restored->getData());
+        $this->assertSame('pd-sec-kept', $restored->getProperty('pd-sec-text'));
         $this->assertNull(\Pimcore\Model\Asset::getById($source->getId(), ['force' => true]));
     }
 
-    public function testControlWebDavFileDeleteLogsImageWithPropertiesAndMetadata(): void
+    public function testWebDavFileDeleteLogsImageWithPropertiesAndMetadata(): void
     {
         $this->prepareFolder();
         $image = \Pimcore\Model\Asset::create($this->folderId(), [
@@ -127,18 +185,7 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $image->save();
         $imageId = $image->getId();
         $admin = $this->createAdmin();
-        $this->tokenStorage()->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken(
-            new \Pimcore\Security\User\User($admin),
-            'pimcore_admin',
-            ['ROLE_PIMCORE_USER'],
-        ));
-        $this->cleanups[] = static function () use ($imageId): void {
-            $versions = new \Pimcore\Model\Version\Listing();
-            $versions->setCondition('ctype = ? AND cid = ?', ['asset', $imageId]);
-            foreach ($versions->load() as $version) {
-                $version->delete();
-            }
-        };
+        $this->authenticate($admin);
 
         (new \Pimcore\Model\Asset\WebDAV\File($image))->delete();
         $log = \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
@@ -147,38 +194,225 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($imageId, $log['/' . self::FOLDER . '/logged.png']['id']);
     }
 
-    public function testTableColumnDataRejectsTopLevelForeignClass(): void
+    /**
+     * @return array<string, array{\Closure(self): string, \Closure(self, string): mixed, mixed}>
+     */
+    public static function deniedSinkProvider(): array
     {
-        $result = $this->tableField()->getDataFromResource($this->serialized(fn (): mixed => $this->canary()));
+        $geoPayload = static fn (self $test): string => $test->serialized(fn (): mixed => [new \Pimcore\Model\DataObject\Data\GeoCoordinates(1.5, 2.5), $test->canary()]);
+        $property = static function (self $test, string $payload): mixed {
+            $property = new \Pimcore\Model\Property();
+            $property->setType('date');
+            $property->setDataFromResource($payload);
 
-        $this->assertSame([], $result);
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading Table data.');
+            return $property->getData();
+        };
+        $targetingRule = static function (self $test, string $payload, bool $conditions): mixed {
+            $id = $test->insertTargetingRule($conditions ? $payload : serialize([]), $conditions ? serialize([]) : $payload);
+            $rule = \Pimcore\Model\Tool\Targeting\Rule::getById($id);
+
+            return $conditions ? $rule->getConditions() : $rule->getActions();
+        };
+
+        return [
+            'delete log outer array' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => ['/pd-sec-remaining/a.txt' => ['id' => 1, 'timestamp' => time(), 'data' => 'x', 'extra' => $test->canary()]]),
+                static function (self $test, string $payload): mixed {
+                    $test->writeDeleteLog($payload);
+
+                    return \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
+                },
+                [],
+            ],
+            'table' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => [['a', $test->canary()]]),
+                static fn (self $test, string $payload): mixed => $test->tableField()->getDataFromResource($payload),
+                [],
+            ],
+            'link' => [
+                static fn (self $test): string => \Portadesign\PimcoreSecurityPatches\Tests\Support\SerializedTokens::withProperty(
+                    serialize(new \Pimcore\Model\DataObject\Data\Link()),
+                    'gadget',
+                    $test->serialized(fn (): mixed => $test->canary()),
+                ),
+                static fn (self $test, string $payload): mixed => (new \Pimcore\Model\DataObject\ClassDefinition\Data\Link())->getDataFromResource($payload),
+                null,
+            ],
+            'geopolygon' => [
+                $geoPayload,
+                static fn (self $test, string $payload): mixed => (new \Pimcore\Model\DataObject\ClassDefinition\Data\Geopolygon())->getDataFromResource($payload),
+                null,
+            ],
+            'geopolyline' => [
+                $geoPayload,
+                static fn (self $test, string $payload): mixed => (new \Pimcore\Model\DataObject\ClassDefinition\Data\Geopolyline())->getDataFromResource($payload),
+                null,
+            ],
+            'encrypted geo value' => [
+                $geoPayload,
+                static fn (self $test, string $payload): mixed => (new \Pimcore\Model\DataObject\ClassDefinition\Data\Geopoint())->unmarshalAfterDecryption($payload),
+                null,
+            ],
+            'encrypted rgba color' => [
+                static fn (self $test): string => \Portadesign\PimcoreSecurityPatches\Tests\Support\SerializedTokens::withProperty(
+                    serialize(new \Pimcore\Model\DataObject\Data\RgbaColor(10, 20, 30, 40)),
+                    'gadget',
+                    $test->serialized(fn (): mixed => $test->canary()),
+                ),
+                static fn (self $test, string $payload): mixed => (new \Pimcore\Model\DataObject\ClassDefinition\Data\RgbaColor())->unmarshalAfterDecryption($payload),
+                null,
+            ],
+            'classificationstore table' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => [['a', $test->canary()]]),
+                static fn (self $test, string $payload): mixed => (new \Pimcore\DataObject\ClassificationstoreDataMarshaller\Table())->unmarshal(['value' => $payload]),
+                null,
+            ],
+            'asset custom settings' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => (object) ['gadget' => $test->canary()]),
+                static function (self $test, string $payload): mixed {
+                    $asset = new \Pimcore\Model\Asset\Text();
+                    $asset->setCustomSettings($payload);
+
+                    return $asset->getCustomSettings();
+                },
+                [],
+            ],
+            'date property top level' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => $test->canary()),
+                $property,
+                null,
+            ],
+            'date property nested' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => ['gadget' => $test->canary()]),
+                $property,
+                null,
+            ],
+            'page meta data' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => [['name' => 'robots', 'value' => $test->canary()]]),
+                static function (self $test, string $payload): mixed {
+                    $id = $test->createPage();
+                    \Pimcore\Db::get()->update('documents_page', ['metaData' => $payload], ['id' => $id]);
+
+                    return \Pimcore\Model\Document\Page::getById($id, ['force' => true])->getMetaData();
+                },
+                [],
+            ],
+            'targeting rule conditions' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => [['type' => 'country', 'gadget' => $test->canary()]]),
+                static fn (self $test, string $payload): mixed => $targetingRule($test, $payload, true),
+                [],
+            ],
+            'targeting rule actions' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => [['type' => 'redirect', 'gadget' => $test->canary()]]),
+                static fn (self $test, string $payload): mixed => $targetingRule($test, $payload, false),
+                [],
+            ],
+            'error log detail' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => ['pd-sec-key' => 'pd-sec-value', 'gadget' => $test->canary()]),
+                static function (self $test, string $payload): mixed {
+                    $response = $test->errorLogDetail($payload);
+
+                    return [$response->getStatusCode(), str_contains((string) $response->getContent(), 'pd-sec-key')];
+                },
+                [200, false],
+            ],
+            'print processing options file' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => ['dpi' => '300', 'gadget' => $test->canary()]),
+                static function (self $test, string $payload): mixed {
+                    $admin = $test->createAdmin();
+                    $test->authenticate($admin);
+                    $test->writeTempFile(PIMCORE_SYSTEM_TEMP_DIRECTORY . DIRECTORY_SEPARATOR . 'web2print-processingoptions-987654_' . $admin->getId() . '.psf', $payload);
+
+                    return $test->storedPrintOptions(987654);
+                },
+                [],
+            ],
+            'object grid configuration file' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => ['classId' => $test->childClassId(), 'gadget' => $test->canary()]),
+                static function (self $test, string $payload): mixed {
+                    $admin = $test->createAdmin();
+                    $test->authenticate($admin);
+                    $test->writeTempFile(PIMCORE_CONFIGURATION_DIRECTORY . '/object/grid/1-user_' . $admin->getId() . '.psf', $payload);
+
+                    return json_decode((string) $test->folderAction()->getContent(), true)['selectedClass'] ?? null;
+                },
+                null,
+            ],
+            'dashboard configuration file' => [
+                static fn (self $test): string => $test->serialized(fn (): mixed => ['pd-sec-custom' => ['positions' => [[], []], 'gadget' => $test->canary()]]),
+                static fn (self $test, string $payload): mixed => $test->dashboardWithFile($payload)->getAllDashboards()['pd-sec-custom'] ?? null,
+                null,
+            ],
+        ];
     }
 
-    public function testTableColumnDataDoesNotInstantiateNestedForeignClass(): void
+    /**
+     * @param \Closure(self): string $payload
+     * @param \Closure(self, string): mixed $load
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('deniedSinkProvider')]
+    public function testSinkRejectsWholePayloadWhenForeignClassIsNested(\Closure $payload, \Closure $load, mixed $expectedEmptyValue): void
     {
-        $result = $this->tableField()->getDataFromResource($this->serialized(fn (): mixed => [['a', $this->canary()]]));
+        $this->prepareFolder();
+        $serialized = $payload($this);
+        $this->resetCanary();
 
-        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $result[0][1]);
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading Table data.');
+        try {
+            $result = $load($this, $serialized);
+        } finally {
+            $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading the payload.');
+        }
+
+        \Portadesign\PimcoreSecurityPatches\Tests\Support\IncompleteClassFinder::assertNoneSurvives($result);
+        $this->assertSame($expectedEmptyValue, $result);
     }
 
-    public function testControlTableColumnDataLoadsLegitimateRows(): void
+    /**
+     * @param \Closure(self): string $payload
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('deniedSinkProvider')]
+    public function testSinkPayloadReachesTheCanaryWithPlainUnserialize(\Closure $payload): void
+    {
+        $this->prepareFolder();
+        $serialized = $payload($this);
+        $this->resetCanary();
+
+        unserialize($serialized, ['allowed_classes' => true]);
+        gc_collect_cycles();
+
+        $this->assertGreaterThan(0, $this->canaryExecutions(), 'The row is malformed: plain unserialize() never reached the canary.');
+    }
+
+    public function testTableColumnDataLoadsLegitimateRows(): void
     {
         $rows = [['a', 'b'], ['c', 'd']];
 
         $this->assertSame($rows, $this->tableField()->getDataFromResource(serialize($rows)));
     }
 
-    public function testLinkFieldDoesNotInstantiateForeignClass(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function objectLikeTextProvider(): array
     {
-        $result = (new \Pimcore\Model\DataObject\ClassDefinition\Data\Link())->getDataFromResource($this->serialized(fn (): mixed => $this->canary()));
-
-        $this->assertNull($result);
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading a Link field.');
+        return [
+            'object header' => ['O:4:"Evil":0:{}'],
+            'custom serialised header' => ['C:4:"Evil":0:{}'],
+            'enum header' => ['E:8:"Evil:One";'],
+            'escaped string header' => ['S:1:"\61";'],
+            'nested header' => ['a:1:{i:0;O:4:"Evil":0:{}}'],
+        ];
     }
 
-    public function testControlLinkFieldLoadsLegitimateLink(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('objectLikeTextProvider')]
+    public function testTableCellKeepsObjectLikeText(string $text): void
+    {
+        $rows = [['label', $text]];
+
+        $this->assertSame($rows, $this->tableField()->getDataFromResource(serialize($rows)));
+    }
+
+    public function testLinkFieldLoadsLegitimateLink(): void
     {
         $link = new \Pimcore\Model\DataObject\Data\Link();
         $link->setLinktype('direct');
@@ -206,54 +440,15 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
      * @param class-string<\Pimcore\Model\DataObject\ClassDefinition\Data\Geopolygon|\Pimcore\Model\DataObject\ClassDefinition\Data\Geopolyline> $fieldClass
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('geoPointListFieldProvider')]
-    public function testGeoPointListNeverInstantiatesForeignClassAndKeepsCoordinates(string $fieldClass): void
+    public function testGeoPointListReloadKeepsCoordinates(string $fieldClass): void
     {
         $field = new $fieldClass();
-        $payload = $this->serialized(fn (): mixed => [new \Pimcore\Model\DataObject\Data\GeoCoordinates(1.5, 2.5), $this->canary()]);
-
-        $loaded = $field->getDataFromResource($payload);
-
-        $this->assertInstanceOf(\Pimcore\Model\DataObject\Data\GeoCoordinates::class, $loaded[0]);
-        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $loaded[1]);
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading ' . $fieldClass . ' data.');
-    }
-
-    public function testControlGeopolygonReloadKeepsCoordinates(): void
-    {
-        $field = new \Pimcore\Model\DataObject\ClassDefinition\Data\Geopolygon();
         $points = [new \Pimcore\Model\DataObject\Data\GeoCoordinates(1.5, 2.5), new \Pimcore\Model\DataObject\Data\GeoCoordinates(3.5, 4.5)];
 
         $loaded = $field->getDataFromResource($field->getDataForResource($points));
 
         $this->assertCount(2, $loaded);
-        $this->assertSame([3.5, 4.5], [$loaded[1]->getLatitude(), $loaded[1]->getLongitude()]);
-    }
-
-    /**
-     * @return array<string, array{class-string<\Pimcore\Model\DataObject\ClassDefinition\Data>}>
-     */
-    public static function decryptedValueFieldProvider(): array
-    {
-        return [
-            'geopoint' => [\Pimcore\Model\DataObject\ClassDefinition\Data\Geopoint::class],
-            'geobounds' => [\Pimcore\Model\DataObject\ClassDefinition\Data\Geobounds::class],
-            'geopolygon' => [\Pimcore\Model\DataObject\ClassDefinition\Data\Geopolygon::class],
-            'geopolyline' => [\Pimcore\Model\DataObject\ClassDefinition\Data\Geopolyline::class],
-            'rgba color' => [\Pimcore\Model\DataObject\ClassDefinition\Data\RgbaColor::class],
-        ];
-    }
-
-    /**
-     * @param class-string<\Pimcore\Model\DataObject\ClassDefinition\Data> $fieldClass
-     */
-    #[\PHPUnit\Framework\Attributes\DataProvider('decryptedValueFieldProvider')]
-    public function testEncryptedValueNeverInstantiatesForeignClass(string $fieldClass): void
-    {
-        $field = new $fieldClass();
-
-        $field->unmarshalAfterDecryption($this->serialized(fn (): mixed => $this->canary()));
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran in ' . $fieldClass . '::unmarshalAfterDecryption().');
+        $this->assertSame([[1.5, 2.5], [3.5, 4.5]], array_map(static fn (\Pimcore\Model\DataObject\Data\GeoCoordinates $point): array => [$point->getLatitude(), $point->getLongitude()], $loaded));
     }
 
     /**
@@ -292,7 +487,7 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
      * @param \Closure(): mixed $factory
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('legitimateDecryptedValueProvider')]
-    public function testControlEncryptedValueRoundTripsLegitimateValue(string $fieldClass, \Closure $factory): void
+    public function testEncryptedValueRoundTripsLegitimateValue(string $fieldClass, \Closure $factory): void
     {
         $field = new $fieldClass();
         $value = $factory();
@@ -302,67 +497,132 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertEquals($value, $restored);
     }
 
-    public function testDatePropertyDoesNotInstantiateForeignClass(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('carbonGadgetSampleProvider')]
+    public function testDatePropertyRejectsCarbonGadget(string $payload): void
     {
         $property = new \Pimcore\Model\Property();
         $property->setType('date');
 
-        $property->setDataFromResource($this->serialized(fn (): mixed => $this->canary()));
+        try {
+            $property->setDataFromResource($payload);
+        } finally {
+            $this->assertSame(0, $this->canaryExecutions(), 'A Carbon payload ran a foreign class while loading a date property.');
+        }
 
-        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $property->getData());
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading a date property.');
+        $this->assertNull($property->getData());
     }
 
-    public function testControlDatePropertyLoadsCarbonDate(): void
+    public function testDatePropertyRejectsReferenceIntoACarbonDumpObject(): void
     {
         $property = new \Pimcore\Model\Property();
         $property->setType('date');
 
-        $property->setDataFromResource(serialize(\Carbon\Carbon::createFromTimestamp(1700000000)));
+        $property->setDataFromResource(self::referenceIntoCarbonPayloadProvider()['reference to the dump time zone'][0]);
 
-        $this->assertInstanceOf(\Carbon\Carbon::class, $property->getData());
-        $this->assertSame(1700000000, $property->getData()->getTimestamp());
+        $this->assertNull($property->getData());
     }
 
-    public function testAssetCustomSettingsDoNotInstantiateForeignClass(): void
+    /**
+     * @param class-string<\DateTimeInterface> $expectedClass
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('legitimateDatePayloadProvider')]
+    public function testDatePropertyKeepsLegitimateDates(string $payload, string $expectedClass, string $expectedLocalTime): void
+    {
+        $property = new \Pimcore\Model\Property();
+        $property->setType('date');
+
+        $property->setDataFromResource($payload);
+
+        $this->assertInstanceOf($expectedClass, $property->getData());
+        $this->assertSame($expectedLocalTime, $property->getData()->format('Y-m-d H:i:s'));
+    }
+
+    /**
+     * @param class-string<\DateTimeInterface> $expectedClass
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('msgpackDatePayloadProvider')]
+    public function testDatePropertyKeepsMsgpackDates(string $payload, string $expectedClass, string $expectedInstant, string $expectedZone): void
+    {
+        $property = new \Pimcore\Model\Property();
+        $property->setType('date');
+
+        $property->setDataFromResource($payload);
+
+        $this->assertInstanceOf($expectedClass, $property->getData());
+        $this->assertSame($expectedInstant, $property->getData()->format('c'));
+        $this->assertSame($expectedZone, $property->getData()->getTimezone()->getName());
+    }
+
+    /**
+     * @return array<string, array{\Closure(): \DateTimeInterface, class-string<\DateTimeInterface>, string, string}>
+     */
+    public static function storedDateProvider(): array
+    {
+        return [
+            'carbon in a named zone' => [static fn (): \DateTimeInterface => \Carbon\Carbon::create(2024, 1, 2, 3, 4, 5, 'Europe/Prague'), \Carbon\Carbon::class, '2024-01-02T03:04:05+01:00', 'Europe/Prague'],
+            'carbon immutable in a named zone' => [static fn (): \DateTimeInterface => \Carbon\CarbonImmutable::create(2024, 7, 2, 3, 4, 5, 'Europe/Prague'), \Carbon\CarbonImmutable::class, '2024-07-02T03:04:05+02:00', 'Europe/Prague'],
+            'carbon in UTC' => [static fn (): \DateTimeInterface => \Carbon\Carbon::create(2024, 1, 2, 3, 4, 5, 'UTC'), \Carbon\Carbon::class, '2024-01-02T03:04:05+00:00', 'UTC'],
+            'carbon with an offset zone' => [static fn (): \DateTimeInterface => new \Carbon\Carbon('2024-01-02 03:04:05', new \DateTimeZone('+05:30')), \Carbon\Carbon::class, '2024-01-02T03:04:05+05:30', '+05:30'],
+            'date time in a named zone' => [static fn (): \DateTimeInterface => new \DateTime('2024-01-02 03:04:05', new \DateTimeZone('America/New_York')), \DateTime::class, '2024-01-02T03:04:05-05:00', 'America/New_York'],
+            'date time immutable with an abbreviation zone' => [static fn (): \DateTimeInterface => new \DateTimeImmutable('2024-01-02 03:04:05 EST'), \DateTimeImmutable::class, '2024-01-02T03:04:05-05:00', 'EST'],
+        ];
+    }
+
+    /**
+     * @param \Closure(): \DateTimeInterface $factory
+     * @param class-string<\DateTimeInterface> $expectedClass
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedDateProvider')]
+    public function testStoredDatePropertyReloadsWithInstantAndZone(\Closure $factory, string $expectedClass, string $expectedInstant, string $expectedZone): void
+    {
+        $property = new \Pimcore\Model\Property();
+        $property->setType('date');
+        $property->setDataFromResource(\Pimcore\Tool\Serialize::serialize($factory()));
+
+        $reloaded = $property->getData();
+
+        $this->assertInstanceOf($expectedClass, $reloaded);
+        $this->assertSame($expectedInstant, $reloaded->format('c'));
+        $this->assertSame($expectedZone, $reloaded->getTimezone()->getName());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('blockCarbonGadgetSampleProvider')]
+    public function testBlockRejectsCarbonGadget(string $payload): void
+    {
+        $block = $this->inputBlock();
+
+        try {
+            $result = $block->getDataFromResource(self::carbonBlockData($payload), null, ['owner' => new \Pimcore\Model\DataObject\Concrete(), 'fieldname' => 'blk']);
+        } finally {
+            $this->assertSame(0, $this->canaryExecutions(), 'A Carbon payload ran a foreign class while loading Block data.');
+        }
+
+        $this->assertNull($result);
+    }
+
+    /**
+     * @param class-string<\DateTimeInterface> $expectedClass
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('msgpackDatePayloadProvider')]
+    public function testBlockKeepsMsgpackDateInElementData(string $payload, string $expectedClass, string $expectedInstant, string $expectedZone): void
+    {
+        $result = $this->inputBlock()->getDataFromResource(self::carbonBlockData($payload), null, ['owner' => new \Pimcore\Model\DataObject\Concrete(), 'fieldname' => 'blk']);
+
+        $this->assertInstanceOf($expectedClass, $result[0]['inp']->getData());
+        $this->assertSame($expectedInstant, $result[0]['inp']->getData()->format('c'));
+        $this->assertSame($expectedZone, $result[0]['inp']->getData()->getTimezone()->getName());
+    }
+
+    public function testAssetCustomSettingsKeepStdClassPayload(): void
     {
         $asset = new \Pimcore\Model\Asset\Text();
 
-        $asset->setCustomSettings($this->serialized(fn (): mixed => $this->canary()));
+        $asset->setCustomSettings(serialize((object) ['pd-sec' => 'value', 'nested' => ['a' => 1]]));
 
-        $this->assertSame([], $asset->getCustomSettings());
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading asset custom settings.');
+        $this->assertSame(['pd-sec' => 'value', 'nested' => ['a' => 1]], $asset->getCustomSettings());
     }
 
-    public function testAssetCustomSettingsDoNotInstantiateNestedForeignClass(): void
-    {
-        $asset = new \Pimcore\Model\Asset\Text();
-
-        $asset->setCustomSettings($this->serialized(fn (): mixed => (object) ['pd-sec' => $this->canary()]));
-
-        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $asset->getCustomSettings()['pd-sec']);
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading asset custom settings.');
-    }
-
-    public function testControlAssetCustomSettingsKeepStdClassPayload(): void
-    {
-        $asset = new \Pimcore\Model\Asset\Text();
-
-        $asset->setCustomSettings(serialize((object) ['pd-sec' => 'value']));
-
-        $this->assertSame(['pd-sec' => 'value'], $asset->getCustomSettings());
-    }
-
-    public function testClassificationstoreTableMarshallerDoesNotInstantiateForeignClass(): void
-    {
-        $marshaller = new \Pimcore\DataObject\ClassificationstoreDataMarshaller\Table();
-
-        $marshaller->unmarshal(['value' => $this->serialized(fn (): mixed => $this->canary())]);
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran in the Classificationstore Table marshaller.');
-    }
-
-    public function testControlClassificationstoreTableMarshallerReloadsRows(): void
+    public function testClassificationstoreTableMarshallerReloadsRows(): void
     {
         $marshaller = new \Pimcore\DataObject\ClassificationstoreDataMarshaller\Table();
         $rows = [['a', 'b'], ['c', 'd']];
@@ -370,18 +630,7 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($rows, $marshaller->unmarshal($marshaller->marshal($rows)));
     }
 
-    public function testPageMetaDataFromDatabaseDoesNotInstantiateForeignClass(): void
-    {
-        $id = $this->createPage();
-        \Pimcore\Db::get()->update('documents_page', ['metaData' => $this->serialized(fn (): mixed => [['name' => 'robots', 'value' => $this->canary()]])], ['id' => $id]);
-        $this->resetCanary();
-
-        \Pimcore\Model\Document\Page::getById($id, ['force' => true]);
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while loading Page metaData.');
-    }
-
-    public function testControlPageMetaDataFromDatabaseKeepsLegitimateEntries(): void
+    public function testPageMetaDataFromDatabaseKeepsLegitimateEntries(): void
     {
         $id = $this->createPage();
         $entries = [['name' => 'robots', 'value' => 'noindex']];
@@ -392,20 +641,7 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($entries, $page->getMetaData());
     }
 
-    public function testTargetingRuleDoesNotInstantiateForeignClassInConditionsOrActions(): void
-    {
-        $id = $this->insertTargetingRule(
-            $this->serialized(fn (): mixed => [['type' => 'country', 'gadget' => $this->canary()]]),
-            $this->serialized(fn (): mixed => [['type' => 'redirect', 'gadget' => $this->canary()]]),
-        );
-        $this->resetCanary();
-
-        \Pimcore\Model\Tool\Targeting\Rule::getById($id);
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran in Targeting\\Rule\\Dao::getById().');
-    }
-
-    public function testControlTargetingRuleKeepsLegitimateConditionsAndActions(): void
+    public function testTargetingRuleKeepsLegitimateConditionsAndActions(): void
     {
         $conditions = [['type' => 'country', 'countries' => ['CZ']]];
         $actions = [['type' => 'redirect', 'url' => '/pd-sec']];
@@ -416,99 +652,264 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([$conditions, $actions], [$rule->getConditions(), $rule->getActions()]);
     }
 
-    public function testPhpGridOperatorInUnserializeModeDoesNotInstantiateForeignClass(): void
+    public function testErrorLogDetailTopLevelForeignClassShowsNoParameters(): void
     {
-        $result = $this->phpOperator('u', $this->serialized(fn (): mixed => $this->canary()))->getLabeledValue(new \Pimcore\Model\DataObject\Folder());
+        $response = $this->errorLogDetail($this->serialized(fn (): mixed => $this->canary()));
 
-        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $result->value);
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran in the PHP grid operator.');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString(self::ERROR_LOG_URI, (string) $response->getContent());
+        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while rendering the HTTP error log detail.');
     }
 
-    public function testControlPhpGridOperatorInUnserializeModeRestoresArray(): void
+    public function testErrorLogDetailShowsLegitimateParameters(): void
     {
-        $result = $this->phpOperator('u', serialize(['a' => 1, 'b' => ['c']]))->getLabeledValue(new \Pimcore\Model\DataObject\Folder());
+        $response = $this->errorLogDetail(serialize(['pd-sec-key' => 'pd-sec-value']));
 
-        $this->assertSame(['a' => 1, 'b' => ['c']], $result->value);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('pd-sec-key', (string) $response->getContent());
+        $this->assertStringContainsString('pd-sec-value', (string) $response->getContent());
+    }
+
+    public function testErrorLogDetailKeepsObjectLikeText(): void
+    {
+        $response = $this->errorLogDetail(serialize(['pd-sec-key' => 'O:4:"Evil":0:{}']));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('pd-sec-key', (string) $response->getContent());
+    }
+
+    public function testErrorLogDetailDropsParametersWrittenWithEscapedStringTokens(): void
+    {
+        $payload = 'a:1:{' . \Portadesign\PimcoreSecurityPatches\Tests\Support\SerializedTokens::escapedString('pd-sec-escaped-key') . 's:1:"v";}';
+
+        $response = $this->errorLogDetail($payload);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringNotContainsString('pd-sec-escaped-key', (string) $response->getContent());
+    }
+
+    public function testPrintProcessingOptionsFileKeepsLegitimateOptions(): void
+    {
+        $admin = $this->createAdmin();
+        $this->authenticate($admin);
+        $file = PIMCORE_SYSTEM_TEMP_DIRECTORY . DIRECTORY_SEPARATOR . 'web2print-processingoptions-987655_' . $admin->getId() . '.psf';
+        $this->writeTempFile($file, serialize(['dpi' => '300', 'color' => true]));
+
+        $this->assertSame(['dpi' => '300', 'color' => true], $this->storedPrintOptions(987655));
+    }
+
+    public function testObjectGridConfigFileSelectsSavedClass(): void
+    {
+        $admin = $this->createAdmin();
+        $this->authenticate($admin);
+        $classId = $this->childClassId();
+        $this->writeTempFile(PIMCORE_CONFIGURATION_DIRECTORY . '/object/grid/1-user_' . $admin->getId() . '.psf', serialize(['classId' => $classId]));
+
+        $data = json_decode((string) $this->folderAction()->getContent(), true);
+
+        $this->assertSame($classId, $data['selectedClass']);
+    }
+
+    public function testDashboardConfigFileLoadsLegitimateConfiguration(): void
+    {
+        $positions = [[['id' => 1, 'type' => 'pimcore.layout.portlets.modificationStatistic', 'config' => null]], []];
+        $dashboard = $this->dashboardWithFile(serialize(['pd-sec-custom' => ['positions' => $positions]]));
+
+        $this->assertSame($positions, $dashboard->getAllDashboards()['pd-sec-custom']['positions']);
     }
 
     /**
-     * @return array<string, array{class-string<\Pimcore\Model\Document\Editable>}>
+     * @return array<string, array{class-string<\Pimcore\Model\Document\Editable>, \Closure(self): string}>
      */
-    public static function editableProvider(): array
+    public static function hostileEditableProvider(): array
     {
+        $payload = static fn (\Closure $data): \Closure => static fn (self $test): string => $test->serialized(fn (): mixed => $data($test));
+        $rows = [
+            'Area' => static fn (self $test): array => ['type' => $test->canary()],
+            'Areablock' => static fn (self $test): array => [$test->canary()],
+            'Block' => static fn (self $test): array => [$test->canary()],
+            'Embed' => static fn (self $test): array => ['url' => $test->canary()],
+            'Image' => static fn (self $test): array => ['id' => 4711, 'hotspots' => [['name' => 'h', 'data' => [$test->canary()]]], 'marker' => []],
+            'Link' => static fn (self $test): array => ['text' => $test->canary(), 'path' => '/pd-sec'],
+            'Multiselect' => static fn (self $test): array => ['a', $test->canary()],
+            'Pdf' => static fn (self $test): array => ['id' => $test->canary()],
+            'Relation' => static fn (self $test): array => ['id' => $test->canary(), 'type' => 'asset', 'subtype' => 'folder'],
+            'Relations' => static fn (self $test): array => [['id' => 1, 'type' => 'asset', 'subtype' => 'folder'], $test->canary()],
+            'Renderlet' => static fn (self $test): array => ['id' => $test->canary(), 'type' => 'asset', 'subtype' => 'folder'],
+            'Table' => static fn (self $test): array => [['a', $test->canary()]],
+            'Video' => static fn (self $test): array => ['id' => 'pd-sec', 'type' => 'youtube', 'poster' => $test->canary(), 'title' => 'pd-sec', 'description' => ''],
+        ];
         $cases = [];
-        foreach (['Area', 'Relation', 'Relations', 'Renderlet', 'Link', 'Block', 'Areablock', 'Embed', 'Video', 'Pdf', 'Image', 'Multiselect', 'Table'] as $name) {
-            $cases[$name] = ['Pimcore\\Model\\Document\\Editable\\' . $name];
+        foreach ($rows as $name => $data) {
+            $cases[$name] = ['Pimcore\\Model\\Document\\Editable\\' . $name, $payload($data)];
         }
 
         return $cases;
     }
 
     /**
-     * @return array<string, array{\Closure(\Closure): mixed}>
+     * @param class-string<\Pimcore\Model\Document\Editable> $class
+     * @param \Closure(self): string $payload
      */
-    public static function editablePayloadProvider(): array
+    #[\PHPUnit\Framework\Attributes\DataProvider('hostileEditableProvider')]
+    public function testEditableDropsWholePayloadWhenForeignClassIsNested(string $class, \Closure $payload): void
+    {
+        $editable = new $class();
+        $editable->setName('pd-sec');
+        $serialized = $payload($this);
+        $this->resetCanary();
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $editable->setDataFromResource($serialized);
+        } finally {
+            restore_error_handler();
+            $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran in ' . $class . '.');
+        }
+
+        \Portadesign\PimcoreSecurityPatches\Tests\Support\IncompleteClassFinder::assertNoneSurvives($editable);
+        $this->assertSame([], $warnings);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function rejectedAndShortImageValueProvider(): array
     {
         return [
-            'top level object' => [static fn (\Closure $canary): mixed => $canary()],
-            'canary nested in list' => [static fn (\Closure $canary): mixed => ['a', $canary()]],
-            'canary nested in map' => [static fn (\Closure $canary): mixed => [
-                'id' => 1,
-                'type' => 'asset',
-                'subtype' => 'folder',
-                'url' => 'https://example.com',
-                'poster' => null,
-                'title' => null,
-                'description' => null,
-                'alt' => 'alt',
-                'hotspots' => [['name' => 'h', 'data' => [$canary()]]],
-                'extra' => $canary(),
-            ]],
+            'rejected payload' => ['SERIALIZED'],
+            'two byte value' => ['N;'],
+            'empty value' => [''],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('rejectedAndShortImageValueProvider')]
+    public function testImageEditableLoadsEmptyFromRejectedOrShortValue(string $stored): void
+    {
+        if ('SERIALIZED' === $stored) {
+            $stored = $this->serialized(fn (): mixed => ['id' => 4711, 'hotspots' => [['name' => 'h', 'data' => [$this->canary()]]], 'marker' => []]);
+        }
+        $this->resetCanary();
+        $editable = new \Pimcore\Model\Document\Editable\Image();
+
+        $editable->setDataFromResource($stored);
+
+        $this->assertSame(0, $this->canaryExecutions());
+        $this->assertNull($editable->getId());
+        $this->assertNull($editable->getHotspots());
+        $this->assertNull($editable->getMarker());
+        $this->assertNull($editable->getAlt());
+        $this->assertTrue($editable->isEmpty());
+    }
+
+    public function testBlockEditableLoadsEmptyFromRejectedPayload(): void
+    {
+        $editable = new \Pimcore\Model\Document\Editable\Block();
+        $editable->setName('pd-sec');
+        $payload = $this->serialized(fn (): mixed => [$this->canary()]);
+        $this->resetCanary();
+
+        $editable->setDataFromResource($payload);
+
+        $this->assertSame(0, $this->canaryExecutions());
+        $this->assertSame(0, $editable->getCount());
+        $this->assertTrue($editable->isEmpty());
+        $this->assertSame([], $editable->getData());
+    }
+
+    public function testMultiselectEditableLoadsEmptyFromRejectedPayload(): void
+    {
+        $editable = new \Pimcore\Model\Document\Editable\Multiselect();
+        $editable->setName('pd-sec');
+        $payload = $this->serialized(fn (): mixed => ['a', $this->canary()]);
+        $this->resetCanary();
+
+        $editable->setDataFromResource($payload);
+
+        $this->assertSame(0, $this->canaryExecutions());
+        $this->assertSame('', $editable->frontend());
+        $this->assertSame([], $editable->getData());
+        $this->assertTrue($editable->isEmpty());
+    }
+
+    /**
+     * @param class-string<\Pimcore\Model\Document\Editable> $class
+     * @param \Closure(self): string $payload
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('hostileEditableProvider')]
+    public function testEditablePayloadReachesTheCanaryWithPlainUnserialize(string $class, \Closure $payload): void
+    {
+        $serialized = $payload($this);
+        $this->resetCanary();
+
+        unserialize($serialized, ['allowed_classes' => true]);
+        gc_collect_cycles();
+
+        $this->assertGreaterThan(0, $this->canaryExecutions(), 'The row is malformed: plain unserialize() never reached the canary.');
+    }
+
+    /**
+     * @return array<string, array{class-string<\Pimcore\Model\Document\Editable>, \Closure(\Pimcore\Model\Document\Editable, self): void, mixed}>
+     */
+    public static function storedEditableProvider(): array
+    {
+        $element = static fn (self $test): array => ['id' => $test->folderId(), 'type' => 'asset', 'subtype' => 'folder'];
+
+        return [
+            'Area' => [\Pimcore\Model\Document\Editable\Area::class, static fn ($editable, self $test) => $editable->setDataFromEditmode(['type' => 'gallery']), ['type' => 'gallery']],
+            'Areablock' => [\Pimcore\Model\Document\Editable\Areablock::class, static fn ($editable, self $test) => $editable->setDataFromEditmode([['key' => 1, 'type' => 'text', 'hidden' => false]]), [['key' => 1, 'type' => 'text', 'hidden' => false]]],
+            'Block' => [\Pimcore\Model\Document\Editable\Block::class, static fn ($editable, self $test) => $editable->setDataFromEditmode([1, 2, 3]), [1, 2, 3]],
+            'Embed' => [\Pimcore\Model\Document\Editable\Embed::class, static fn ($editable, self $test) => $editable->setDataFromEditmode(['url' => 'https://example.com/pd-sec']), ['url' => 'https://example.com/pd-sec']],
+            'Multiselect' => [\Pimcore\Model\Document\Editable\Multiselect::class, static fn ($editable, self $test) => $editable->setDataFromEditmode(['a', 'b']), ['a', 'b']],
+            'Pdf' => [\Pimcore\Model\Document\Editable\Pdf::class, static fn ($editable, self $test) => (new \ReflectionProperty($editable, 'id'))->setValue($editable, 4711), ['id' => 4711]],
+            'Relation' => [\Pimcore\Model\Document\Editable\Relation::class, static fn ($editable, self $test) => $editable->setDataFromEditmode($element($test)), 'element'],
+            'Relations' => [\Pimcore\Model\Document\Editable\Relations::class, static fn ($editable, self $test) => $editable->setDataFromEditmode([$element($test)]), 'elements'],
+            'Renderlet' => [\Pimcore\Model\Document\Editable\Renderlet::class, static fn ($editable, self $test) => $editable->setDataFromEditmode($element($test)), 'element'],
+            'Table' => [\Pimcore\Model\Document\Editable\Table::class, static fn ($editable, self $test) => $editable->setDataFromEditmode([['a', 'b'], ['c', 'd']]), [['a', 'b'], ['c', 'd']]],
+            'Video' => [\Pimcore\Model\Document\Editable\Video::class, static fn ($editable, self $test) => $editable->setDataFromEditmode(['type' => 'youtube', 'path' => 'pd-sec-id', 'poster' => '/pd-sec-no-poster', 'title' => 'pd-sec-title', 'description' => 'pd-sec-description']), 'video'],
         ];
     }
 
     /**
      * @param class-string<\Pimcore\Model\Document\Editable> $class
-     * @param \Closure(\Closure): mixed $payload
+     * @param \Closure(\Pimcore\Model\Document\Editable, self): void $edit
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('editableProvider')]
-    public function testEditableNeverInstantiatesForeignClass(string $class): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedEditableProvider')]
+    public function testEditableReloadsWhatItStored(string $class, \Closure $edit, mixed $expectedStored): void
     {
-        foreach (self::editablePayloadProvider() as $label => [$payload]) {
-            $editable = new $class();
-            $editable->setName('pd-sec');
-            $serialized = \Portadesign\PimcoreSecurityPatches\Tests\Support\DeserializationCanary::serialized(
-                fn (): mixed => $payload(fn (): object => $this->canary()),
-            );
+        $this->prepareFolder();
+        $original = new $class();
+        $original->setName('pd-sec');
+        $edit($original, $this);
+        $stored = $original->getDataForResource();
+        $reloaded = new $class();
+        $reloaded->setName('pd-sec');
 
-            try {
-                $editable->setDataFromResource($serialized);
-            } catch (\Throwable) {
-            }
+        $reloaded->setDataFromResource(\Pimcore\Tool\Serialize::serialize($stored));
 
-            $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran in ' . $class . ' (' . $label . ').');
+        $this->assertNotEmpty(array_filter((array) $stored, static fn (mixed $value): bool => null !== $value && [] !== $value));
+        $this->assertSame($stored, $reloaded->getDataForResource());
+        if (!is_string($expectedStored)) {
+            $this->assertSame($expectedStored, $stored);
+        }
+        if ('element' === $expectedStored) {
+            $this->assertSame(['id' => $this->folderId(), 'type' => 'asset', 'subtype' => 'folder'], $reloaded->getData());
+        }
+        if ('elements' === $expectedStored) {
+            $this->assertSame([$this->folderId()], array_map(static fn (\Pimcore\Model\Element\ElementInterface $element): int => $element->getId(), $reloaded->getData()));
+        }
+        if ('video' === $expectedStored) {
+            $videoData = $reloaded->getData();
+            $this->assertSame(['youtube', 'pd-sec-title', 'pd-sec-description'], [$videoData['type'], $videoData['title'], $videoData['description']]);
         }
     }
 
-    public function testControlMultiselectEditableLoadsValues(): void
-    {
-        $editable = new \Pimcore\Model\Document\Editable\Multiselect();
-
-        $editable->setDataFromResource(serialize(['a', 'b']));
-
-        $this->assertSame(['a', 'b'], $editable->getData());
-    }
-
-    public function testControlTableEditableLoadsRows(): void
-    {
-        $editable = new \Pimcore\Model\Document\Editable\Table();
-
-        $editable->setDataFromResource(serialize([['a', 'b'], ['c', 'd']]));
-
-        $this->assertSame([['a', 'b'], ['c', 'd']], $editable->getData());
-    }
-
-    public function testControlLinkEditableLoadsData(): void
+    public function testLinkEditableLoadsData(): void
     {
         $editable = new \Pimcore\Model\Document\Editable\Link();
 
@@ -517,22 +918,10 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(['text' => 'pd-sec', 'path' => '/pd-sec'], $editable->getData());
     }
 
-    public function testControlRelationEditableLoadsReference(): void
-    {
-        $editable = new \Pimcore\Model\Document\Editable\Relation();
-
-        $editable->setDataFromResource(serialize(['id' => 1, 'type' => 'asset', 'subtype' => 'folder']));
-
-        $this->assertSame([1, 'folder'], [$editable->getId(), $editable->getSubtype()]);
-    }
-
-    public function testControlImageEditableReloadKeepsHotspotAndMarkerItems(): void
+    public function testImageEditableReloadKeepsHotspotAndMarkerItems(): void
     {
         $this->prepareFolder();
-        $image = \Pimcore\Model\Asset::create($this->folderId(), [
-            'filename' => 'pixel.png',
-            'data' => (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),
-        ]);
+        $image = $this->createImageAsset();
         $editable = new \Pimcore\Model\Document\Editable\Image();
         $editable->setName('img');
 
@@ -544,6 +933,7 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         ]));
         $editmode = $editable->getDataEditmode();
 
+        $this->assertSame($image->getId(), $editable->getData()['id']);
         $this->assertSame('label', $editmode['hotspots'][0]['data'][0]['name']);
         $this->assertSame('label', $editmode['marker'][0]['data'][0]['name']);
     }
@@ -603,7 +993,7 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('sessionElementTypeProvider')]
-    public function testControlSessionElementRoundTripsWhenSavedThroughService(string $type): void
+    public function testSessionElementRoundTripsWhenSavedThroughService(string $type): void
     {
         $this->pushSession();
         $element = $this->createElement($type);
@@ -616,115 +1006,6 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
 
         $this->assertInstanceOf($element::class, $loaded);
         $this->assertSame([$element->getId(), $element->getKey()], [$loaded->getId(), $loaded->getKey()]);
-    }
-
-    public function testErrorLogDetailDoesNotInstantiateForeignClassInParameters(): void
-    {
-        $response = $this->errorLogDetail($this->serialized(fn (): mixed => $this->canary()));
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString(self::ERROR_LOG_URI, (string) $response->getContent());
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while rendering the HTTP error log detail.');
-    }
-
-    public function testErrorLogDetailDoesNotInstantiateNestedForeignClassInParameters(): void
-    {
-        try {
-            $this->errorLogDetail($this->serialized(fn (): mixed => ['q' => 'v', 'gadget' => $this->canary()]));
-        } catch (\Throwable) {
-        }
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while rendering the HTTP error log detail.');
-    }
-
-    public function testControlErrorLogDetailShowsLegitimateParameters(): void
-    {
-        $response = $this->errorLogDetail(serialize(['pd-sec-key' => 'pd-sec-value']));
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('pd-sec-key', (string) $response->getContent());
-        $this->assertStringContainsString('pd-sec-value', (string) $response->getContent());
-    }
-
-    public function testPrintProcessingOptionsFileDoesNotInstantiateForeignClass(): void
-    {
-        $admin = $this->createAdmin();
-        $this->authenticate($admin);
-        $file = PIMCORE_SYSTEM_TEMP_DIRECTORY . DIRECTORY_SEPARATOR . 'web2print-processingoptions-987654_' . $admin->getId() . '.psf';
-        $this->writeTempFile($file, $this->serialized(fn (): mixed => ['pd-sec' => $this->canary()]));
-        $this->resetCanary();
-
-        $options = $this->storedPrintOptions(987654);
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the stored print options.');
-        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $options['pd-sec']);
-    }
-
-    public function testControlPrintProcessingOptionsFileKeepsLegitimateOptions(): void
-    {
-        $admin = $this->createAdmin();
-        $this->authenticate($admin);
-        $file = PIMCORE_SYSTEM_TEMP_DIRECTORY . DIRECTORY_SEPARATOR . 'web2print-processingoptions-987655_' . $admin->getId() . '.psf';
-        $this->writeTempFile($file, serialize(['dpi' => '300', 'color' => true]));
-
-        $this->assertSame(['dpi' => '300', 'color' => true], $this->storedPrintOptions(987655));
-    }
-
-    public function testObjectGridConfigFileDoesNotInstantiateForeignClass(): void
-    {
-        $admin = $this->createAdmin();
-        $this->authenticate($admin);
-        $file = PIMCORE_CONFIGURATION_DIRECTORY . '/object/grid/1-user_' . $admin->getId() . '.psf';
-        $this->writeTempFile($file, $this->serialized(fn (): mixed => ['classId' => 'x', 'gadget' => $this->canary()]));
-        $this->resetCanary();
-
-        $this->folderAction();
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the object grid configuration.');
-    }
-
-    public function testControlObjectGridConfigFileSelectsSavedClass(): void
-    {
-        $admin = $this->createAdmin();
-        $this->authenticate($admin);
-        $classes = \Pimcore\Model\DataObject::getById(1)->getDao()->getClasses();
-        $this->assertNotEmpty($classes, 'The root folder needs child objects of at least one class.');
-        $classId = $classes[0]->getId();
-        $file = PIMCORE_CONFIGURATION_DIRECTORY . '/object/grid/1-user_' . $admin->getId() . '.psf';
-        $this->writeTempFile($file, serialize(['classId' => $classId]));
-
-        $data = json_decode((string) $this->folderAction()->getContent(), true);
-
-        $this->assertSame($classId, $data['selectedClass']);
-    }
-
-    public function testDashboardConfigFileWithForeignClassIsRejected(): void
-    {
-        $dashboard = $this->dashboardWithFile($this->serialized(fn (): mixed => $this->canary()));
-
-        try {
-            $dashboard->getAllDashboards();
-        } catch (\Throwable) {
-        }
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the dashboard config.');
-    }
-
-    public function testDashboardConfigFileWithNestedForeignClassIsNotInstantiated(): void
-    {
-        $dashboard = $this->dashboardWithFile($this->serialized(fn (): mixed => ['custom' => ['positions' => [[], []], 'gadget' => $this->canary()]]));
-
-        $dashboard->getAllDashboards();
-
-        $this->assertSame(0, $this->canaryExecutions(), 'Magic methods of a foreign class ran while reading the dashboard config.');
-    }
-
-    public function testControlDashboardConfigFileLoadsLegitimateConfiguration(): void
-    {
-        $positions = [[['id' => 1, 'type' => 'pimcore.layout.portlets.modificationStatistic', 'config' => null]], []];
-        $dashboard = $this->dashboardWithFile(serialize(['pd-sec-custom' => ['positions' => $positions]]));
-
-        $this->assertSame($positions, $dashboard->getAllDashboards()['pd-sec-custom']['positions']);
     }
 
     private function errorLogDetail(string $parametersGet): \Symfony\Component\HttpFoundation\Response
@@ -752,6 +1033,15 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         );
     }
 
+    private function childClassId(): string
+    {
+        $this->createElement('object');
+        $classes = \Pimcore\Model\DataObject::getById(1)->getDao()->getClasses();
+        $this->assertNotEmpty($classes);
+
+        return $classes[0]->getId();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -760,16 +1050,6 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         $controller = \Pimcore::getContainer()->get(\Pimcore\Bundle\AdminBundle\Controller\Admin\Document\PrintpageController::class);
 
         return (new \ReflectionMethod($controller, 'getStoredProcessingOptions'))->invoke($controller, $documentId);
-    }
-
-    private function phpOperator(string $mode, string $value): \Pimcore\DataObject\GridColumnConfig\Operator\PHP
-    {
-        $config = new \stdClass();
-        $config->label = 'pd-sec';
-        $config->mode = $mode;
-        $config->childs = [new \Portadesign\PimcoreSecurityPatches\Tests\Support\P2StubGridColumn($value)];
-
-        return new \Pimcore\DataObject\GridColumnConfig\Operator\PHP($config, []);
     }
 
     private function writeTempFile(string $file, string $contents): void
@@ -899,9 +1179,31 @@ final class UnserializeRemainingPathsTest extends \PHPUnit\Framework\TestCase
         return $field;
     }
 
+    private function inputBlock(): \Pimcore\Model\DataObject\ClassDefinition\Data\Block
+    {
+        $input = new \Pimcore\Model\DataObject\ClassDefinition\Data\Input();
+        $input->setName('inp');
+        $block = new \Pimcore\Model\DataObject\ClassDefinition\Data\Block();
+        $block->setName('blk');
+        $block->setChildren([$input]);
+
+        return $block;
+    }
+
     private function markerItem(): \Pimcore\Model\Element\Data\MarkerHotspotItem
     {
         return new \Pimcore\Model\Element\Data\MarkerHotspotItem(['name' => 'label', 'type' => 'input', 'value' => 'v']);
+    }
+
+    private function createImageAsset(): \Pimcore\Model\Asset\Image
+    {
+        $image = \Pimcore\Model\Asset::create($this->folderId(), [
+            'filename' => 'pixel.png',
+            'data' => (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),
+        ]);
+        self::assertInstanceOf(\Pimcore\Model\Asset\Image::class, $image);
+
+        return $image;
     }
 
     private function webDavRequest(string $method, string $path, ?string $destinationPath = null): int

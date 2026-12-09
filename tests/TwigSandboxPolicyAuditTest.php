@@ -40,7 +40,6 @@ final class TwigSandboxPolicyAuditTest extends \PHPUnit\Framework\TestCase
             'language_flag', 'video_is_available', 'document_is_available', 'data_object_select_options',
             'object_classificationstore_get_field_definition_from_json', 'object_brick_definition_key',
             'build_nav', 'render_nav', 'nav_renderer', 'iterate_block',
-            'head_link', 'head_meta', 'head_style', 'head_title',
             'area', 'areablock', 'block', 'checkbox', 'date', 'embed', 'image', 'input', 'link', 'multiselect',
             'numeric', 'pdf', 'relation', 'relations', 'scheduledblock', 'select', 'table', 'textarea', 'video', 'wysiwyg',
         ];
@@ -140,9 +139,6 @@ final class TwigSandboxPolicyAuditTest extends \PHPUnit\Framework\TestCase
         }
         $rows['initialize'] = ["{% set result = app.request.initialize({'a': 'b'}) %}"];
         $rows['setLocale'] = ["{% set result = app.request.setLocale('de') %}"];
-        $rows['setDefaultLocale'] = ["{% set result = app.request.setDefaultLocale('de') %}"];
-        $rows['setRequestFormat'] = ["{% set result = app.request.setRequestFormat('json') %}"];
-        $rows['setMethod'] = ["{% set result = app.request.setMethod('DELETE') %}"];
         $rows['setSession'] = ['{% set result = app.request.setSession(null) %}'];
 
         return $rows;

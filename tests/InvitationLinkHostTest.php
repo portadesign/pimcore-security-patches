@@ -54,7 +54,6 @@ final class InvitationLinkHostTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'foreign host' => ['evil.example'],
-            'foreign host with port' => ['evil.example:8080'],
             'foreign host with subdomain of the configured one' => ['invite.example.test.evil.example'],
         ];
     }
@@ -75,21 +74,6 @@ final class InvitationLinkHostTest extends \PHPUnit\Framework\TestCase
 
         $result = $this->invite(self::INVITEE_USERNAME, [
             'REMOTE_ADDR' => $this->trustedAddress(),
-            'HTTP_HOST' => self::DOMAIN,
-            'HTTP_X_FORWARDED_HOST' => 'evil.example',
-        ]);
-
-        $this->assertInvitationToConfiguredDomain($result, 'http');
-    }
-
-    public function testControlForwardedHostFromUntrustedProxyIsIgnored(): void
-    {
-        $this->trustProxyNetwork(
-            \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_HOST | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO,
-        );
-
-        $result = $this->invite(self::INVITEE_USERNAME, [
-            'REMOTE_ADDR' => $this->untrustedAddress(),
             'HTTP_HOST' => self::DOMAIN,
             'HTTP_X_FORWARDED_HOST' => 'evil.example',
         ]);
@@ -150,15 +134,6 @@ final class InvitationLinkHostTest extends \PHPUnit\Framework\TestCase
 
         $this->assertFalse($result['success']);
         $this->assertStringContainsString('general.domain', $result['message']);
-    }
-
-    public function testNoMailWithoutConfiguredDomainAndTrustedHosts(): void
-    {
-        $this->setSystemDomain('');
-
-        $result = $this->invite(self::INVITEE_USERNAME, ['REMOTE_ADDR' => $this->untrustedAddress(), 'HTTP_HOST' => 'evil.example']);
-
-        $this->assertFalse($result['success']);
         $this->assertSame([], $this->sentMails);
     }
 

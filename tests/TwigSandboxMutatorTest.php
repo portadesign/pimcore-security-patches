@@ -231,6 +231,7 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
             'renderlet' => ["{{ pimcore_renderlet('item', {'controller': 'App\\\\Controller::action'}) }}"],
             'snippet' => ["{{ pimcore_snippet('item') }}"],
             'image version preview' => ["{{ pimcore_image_version_preview('/nonexistent') }}"],
+            'asset version preview' => ["{{ pimcore_asset_version_preview('/nonexistent') }}"],
             'head script' => ["{{ pimcore_head_script().appendFile('/x.js') }}"],
             'inline script' => ["{{ pimcore_inline_script().appendScript('x') }}"],
             'placeholder' => ["{{ pimcore_placeholder('name').set('x') }}"],
@@ -318,6 +319,262 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
         );
 
         $this->assertSame('report|folder|/mail|en', $rendered);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function mutatingMethodProvider(): array
+    {
+        return [
+            'saveEntry' => ['saveEntry'],
+            'deleteEntry' => ['deleteEntry'],
+            'updateEntry' => ['updateEntry'],
+            'setEntry' => ['setEntry'],
+            'addEntry' => ['addEntry'],
+            'removeEntry' => ['removeEntry'],
+            'createEntry' => ['createEntry'],
+            'renameEntry' => ['renameEntry'],
+            'initEntry' => ['initEntry'],
+            'lock' => ['lock'],
+            'unlockEntry' => ['unlockEntry'],
+            'clearEntry' => ['clearEntry'],
+            'resetEntry' => ['resetEntry'],
+            'restoreEntry' => ['restoreEntry'],
+            'correctEntry' => ['correctEntry'],
+            'generateEntry' => ['generateEntry'],
+            'triggerEntry' => ['triggerEntry'],
+            'enableEntry' => ['enableEntry'],
+            'disableEntry' => ['disableEntry'],
+            'publish' => ['publish'],
+            'unpublish' => ['unpublish'],
+            'moveEntry' => ['moveEntry'],
+            'insertEntry' => ['insertEntry'],
+            'truncateEntry' => ['truncateEntry'],
+            'loadEntry' => ['loadEntry'],
+            'markEntry' => ['markEntry'],
+            'replaceEntry' => ['replaceEntry'],
+            'importEntry' => ['importEntry'],
+            'copyContents' => ['copyContents'],
+            'sendNotification' => ['sendNotification'],
+            'executeCommand' => ['executeCommand'],
+            'storeValue' => ['storeValue'],
+            'writeFile' => ['writeFile'],
+            'applyChanges' => ['applyChanges'],
+            'refreshCache' => ['refreshCache'],
+            'rebuildTree' => ['rebuildTree'],
+            'upper case save' => ['SAVEENTRY'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('mutatingMethodProvider')]
+    public function testModelMethodWithMutatingPrefixIsHardBlocked(string $method): void
+    {
+        $element = new \Portadesign\PimcoreSecurityPatches\Tests\Support\MutatingMethodsModel();
+
+        $policy = $this->hardBlockingPolicy();
+        $policy->checkMethodAllowed($element, 'describeElement');
+
+        $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
+
+        $policy->checkMethodAllowed($element, $method);
+    }
+
+    public function testElementInterfaceKeyHardBlocksMutatorsOfNonModelElements(): void
+    {
+        $element = $this->createStub(\Pimcore\Model\Element\ElementInterface::class);
+        $policy = $this->hardBlockingPolicy();
+
+        $policy->checkMethodAllowed($element, 'getId');
+
+        $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
+
+        $policy->checkMethodAllowed($element, 'save');
+    }
+
+    /**
+     * @return array<string, array{class-string, string}>
+     */
+    public static function blockedClassProvider(): array
+    {
+        return [
+            'AbstractUser' => [\Pimcore\Model\User\AbstractUser::class, 'getName'],
+            'DaoInterface' => [\Pimcore\Model\Dao\DaoInterface::class, 'configure'],
+            'AbstractListing' => [\Pimcore\Model\Listing\AbstractListing::class, 'getLimit'],
+            'QueryBuilder' => [\Doctrine\DBAL\Query\QueryBuilder::class, 'getSQL'],
+            'ClassDefinition' => [\Pimcore\Model\DataObject\ClassDefinition::class, 'getName'],
+            'Fieldcollection\Definition' => [\Pimcore\Model\DataObject\Fieldcollection\Definition::class, 'getKey'],
+            'Objectbrick\Definition' => [\Pimcore\Model\DataObject\Objectbrick\Definition::class, 'getKey'],
+            'CustomLayout' => [\Pimcore\Model\DataObject\ClassDefinition\CustomLayout::class, 'getName'],
+            'ClassDefinition\Data' => [\Pimcore\Model\DataObject\ClassDefinition\Data::class, 'getName'],
+            'ClassDefinition\Layout' => [\Pimcore\Model\DataObject\ClassDefinition\Layout::class, 'getName'],
+            'CsrfProtectionHandler' => [\Pimcore\Bundle\AdminBundle\Security\CsrfProtectionHandler::class, 'getExcludedRoutes'],
+            'ContentSecurityPolicyHandler' => [\Pimcore\Bundle\AdminBundle\Security\ContentSecurityPolicyHandler::class, 'getNonce'],
+            'UserInterface' => [\Symfony\Component\Security\Core\User\UserInterface::class, 'getUsername'],
+            'TokenInterface' => [\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class, 'getUsername'],
+            'SessionInterface' => [\Symfony\Component\HttpFoundation\Session\SessionInterface::class, 'getId'],
+            'SessionBagInterface' => [\Symfony\Component\HttpFoundation\Session\SessionBagInterface::class, 'getName'],
+            'ParameterBag' => [\Symfony\Component\HttpFoundation\ParameterBag::class, 'all'],
+            'HeaderBag' => [\Symfony\Component\HttpFoundation\HeaderBag::class, 'all'],
+            'DBAL\Connection' => [\Doctrine\DBAL\Connection::class, 'getParams'],
+            'PDO' => [\PDO::class, 'errorCode'],
+            'ContainerInterface' => [\Psr\Container\ContainerInterface::class, 'has'],
+            'Process' => [\Symfony\Component\Process\Process::class, 'getCommandLine'],
+            'KernelInterface' => [\Symfony\Component\HttpKernel\KernelInterface::class, 'getEnvironment'],
+            'Environment' => [\Twig\Environment::class, 'getCharset'],
+        ];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('blockedClassProvider')]
+    public function testBlockedClassRejectsEveryMethod(string $class, string $method): void
+    {
+        $object = $this->instantiate($class);
+        $this->assertTrue(method_exists($object, $method), $class . '::' . $method . ' must exist, else the class entry is not what blocks it');
+
+        $policy = new \Pimcore\Twig\Sandbox\SecurityPolicy(
+            blockedClasses: \Pimcore::getContainer()->getParameter('pimcore.templating.twig.sandbox_security_policy.blocked_classes'),
+        );
+
+        $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
+
+        $policy->checkMethodAllowed($object, $method);
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('blockedClassProvider')]
+    public function testBlockedClassRejectsEveryProperty(string $class): void
+    {
+        $policy = new \Pimcore\Twig\Sandbox\SecurityPolicy(
+            blockedClasses: \Pimcore::getContainer()->getParameter('pimcore.templating.twig.sandbox_security_policy.blocked_classes'),
+        );
+
+        $this->expectException(\Twig\Sandbox\SecurityNotAllowedPropertyError::class);
+
+        $policy->checkPropertyAllowed($this->instantiate($class), 'anything');
+    }
+
+    /**
+     * @return array<string, array{class-string, string}>
+     */
+    public static function hardBlockedMethodProvider(): array
+    {
+        return [
+            'User getPassword' => [\Pimcore\Model\User::class, 'getPassword'],
+            'User getTwoFactorAuthentication' => [\Pimcore\Model\User::class, 'getTwoFactorAuthentication'],
+            'Text getData' => [\Pimcore\Model\Asset\Text::class, 'getData'],
+            'Text getStream' => [\Pimcore\Model\Asset\Text::class, 'getStream'],
+            'Text getLocalFile' => [\Pimcore\Model\Asset\Text::class, 'getLocalFile'],
+            'Text getTemporaryFile' => [\Pimcore\Model\Asset\Text::class, 'getTemporaryFile'],
+            'Document getText' => [\Pimcore\Model\Asset\Document::class, 'getText'],
+            'Image\Thumbnail getStream' => [\Pimcore\Model\Asset\Image\Thumbnail::class, 'getStream'],
+            'Image\Thumbnail getLocalFile' => [\Pimcore\Model\Asset\Image\Thumbnail::class, 'getLocalFile'],
+            'Document\ImageThumbnail getStream' => [\Pimcore\Model\Asset\Document\ImageThumbnail::class, 'getStream'],
+            'Document\ImageThumbnail getLocalFile' => [\Pimcore\Model\Asset\Document\ImageThumbnail::class, 'getLocalFile'],
+            'Video\ImageThumbnail getStream' => [\Pimcore\Model\Asset\Video\ImageThumbnail::class, 'getStream'],
+            'Video\ImageThumbnail getLocalFile' => [\Pimcore\Model\Asset\Video\ImageThumbnail::class, 'getLocalFile'],
+            'Version getFileStream' => [\Pimcore\Model\Version::class, 'getFileStream'],
+            'Version getBinaryFileStream' => [\Pimcore\Model\Version::class, 'getBinaryFileStream'],
+            'DeviceDetector setDeviceType' => [\Pimcore\Tool\DeviceDetector::class, 'setDeviceType'],
+            'AppVariable getFlashes' => [\Symfony\Bridge\Twig\AppVariable::class, 'getFlashes'],
+            'AppVariable setDebug' => [\Symfony\Bridge\Twig\AppVariable::class, 'setDebug'],
+            'Registry addWorkflow' => [\Symfony\Component\Workflow\Registry::class, 'addWorkflow'],
+            'Registry setWorkflow' => [\Symfony\Component\Workflow\Registry::class, 'setWorkflow'],
+            'Marking mark' => [\Symfony\Component\Workflow\Marking::class, 'mark'],
+            'Marking unmark' => [\Symfony\Component\Workflow\Marking::class, 'unmark'],
+            'Marking setContext' => [\Symfony\Component\Workflow\Marking::class, 'setContext'],
+            'WorkflowInterface apply' => [\Symfony\Component\Workflow\WorkflowInterface::class, 'apply'],
+            'WorkflowInterface getMarkingStore' => [\Symfony\Component\Workflow\WorkflowInterface::class, 'getMarkingStore'],
+            'WorkflowInterface setMarkingStore' => [\Symfony\Component\Workflow\WorkflowInterface::class, 'setMarkingStore'],
+            'MarkingStoreInterface setMarking' => [\Symfony\Component\Workflow\MarkingStore\MarkingStoreInterface::class, 'setMarking'],
+            'LocaleAwareInterface setLocale' => [\Symfony\Contracts\Translation\LocaleAwareInterface::class, 'setLocale'],
+            'TranslatorInterface setLocale' => [\Symfony\Contracts\Translation\TranslatorInterface::class, 'setLocale'],
+            'TranslatorInterface addResource' => [\Symfony\Contracts\Translation\TranslatorInterface::class, 'addResource'],
+            'TranslatorInterface clearCache' => [\Symfony\Contracts\Translation\TranslatorInterface::class, 'clearCache'],
+            'MessageCatalogueInterface set' => [\Symfony\Component\Translation\MessageCatalogueInterface::class, 'set'],
+            'MessageCatalogueInterface add' => [\Symfony\Component\Translation\MessageCatalogueInterface::class, 'add'],
+            'MessageCatalogueInterface replace' => [\Symfony\Component\Translation\MessageCatalogueInterface::class, 'replace'],
+            'MessageCatalogueInterface deleteMetadata' => [\Symfony\Component\Translation\MessageCatalogueInterface::class, 'deleteMetadata'],
+            'MessageCatalogueInterface addCatalogue' => [\Symfony\Component\Translation\MessageCatalogueInterface::class, 'addCatalogue'],
+            'MetadataAwareInterface setMetadata' => [\Symfony\Component\Translation\MetadataAwareInterface::class, 'setMetadata'],
+            'MetadataAwareInterface deleteMetadata' => [\Symfony\Component\Translation\MetadataAwareInterface::class, 'deleteMetadata'],
+        ];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('hardBlockedMethodProvider')]
+    public function testHardBlockedMethodIsRejected(string $class, string $method): void
+    {
+        $object = $this->instantiate($class);
+
+        if ($object instanceof \Pimcore\Model\AbstractModel) {
+            $this->assertTrue(method_exists($object, $method), $class . '::' . $method . ' must exist, else the model rule and not the list rejects it');
+        }
+
+        $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
+
+        $this->hardBlockingPolicy()->checkMethodAllowed($object, $method);
+    }
+
+    /**
+     * @return array<string, array{class-string, string}>
+     */
+    public static function harmlessMethodProvider(): array
+    {
+        return [
+            'user name' => [\Pimcore\Model\User::class, 'getName'],
+            'asset filename' => [\Pimcore\Model\Asset\Text::class, 'getFilename'],
+            'workflow name' => [\Symfony\Component\Workflow\WorkflowInterface::class, 'getName'],
+            'marking places' => [\Symfony\Component\Workflow\Marking::class, 'getPlaces'],
+            'application environment' => [\Symfony\Bridge\Twig\AppVariable::class, 'getEnvironment'],
+            'translator locale' => [\Symfony\Contracts\Translation\LocaleAwareInterface::class, 'getLocale'],
+        ];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('harmlessMethodProvider')]
+    public function testControlHarmlessMethodOfAHardBlockedClassStaysAllowed(string $class, string $method): void
+    {
+        $this->hardBlockingPolicy()->checkMethodAllowed($this->instantiate($class), $method);
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testSessionBagIsBlockedAsClass(): void
+    {
+        $bag = new \Symfony\Component\HttpFoundation\Session\Flash\FlashBag();
+        $bag->add('notice', 'pd-sec-flash');
+
+        $this->assertSandboxBlocks('{% set flashes = bag.peekAll() %}', \Twig\Sandbox\SecurityNotAllowedMethodError::class, ['bag' => $bag]);
+    }
+
+    private function hardBlockingPolicy(): \Pimcore\Twig\Sandbox\SecurityPolicy
+    {
+        return new \Pimcore\Twig\Sandbox\SecurityPolicy(
+            hardBlockedMethods: \Pimcore::getContainer()->getParameter('pimcore.templating.twig.sandbox_security_policy.hard_blocked_methods'),
+        );
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function instantiate(string $class): object
+    {
+        $reflection = new \ReflectionClass($class);
+
+        if ($reflection->isInterface() || $reflection->isAbstract() || !$reflection->isFinal()) {
+            return $this->createStub($class);
+        }
+
+        return $reflection->newInstanceWithoutConstructor();
     }
 
     private function authenticate(\Symfony\Component\Security\Core\User\UserInterface $user): void

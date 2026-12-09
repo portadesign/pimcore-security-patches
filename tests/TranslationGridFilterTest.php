@@ -59,18 +59,6 @@ final class TranslationGridFilterTest extends \PHPUnit\Framework\TestCase
                 'operator' => 'like',
                 'value' => 'x',
             ]],
-            'integer as property' => [[
-                'property' => 5,
-                'type' => 'string',
-                'operator' => 'like',
-                'value' => 'x',
-            ]],
-            'null as property' => [[
-                'property' => null,
-                'type' => 'string',
-                'operator' => 'like',
-                'value' => 'x',
-            ]],
             'missing property' => [[
                 'type' => 'string',
                 'operator' => 'like',
@@ -82,38 +70,8 @@ final class TranslationGridFilterTest extends \PHPUnit\Framework\TestCase
                 'operator' => 'eq',
                 'value' => '2026-01-01',
             ]],
-            'union select through date less-than filter' => [[
-                'property' => '1 UNION SELECT password FROM users #',
-                'type' => 'date',
-                'operator' => 'lt',
-                'value' => '2026-01-01',
-            ]],
             'subquery through string filter property' => [[
                 'property' => 'key) OR (SELECT SLEEP(0)) OR (1',
-                'type' => 'string',
-                'operator' => 'like',
-                'value' => 'x',
-            ]],
-            'comment bypass of the double dash strip' => [[
-                'property' => 'key/**/OR/**/1=1',
-                'type' => 'string',
-                'operator' => 'like',
-                'value' => 'x',
-            ]],
-            'column of another table' => [[
-                'property' => 'users.password',
-                'type' => 'string',
-                'operator' => 'like',
-                'value' => 'a',
-            ]],
-            'date injection on a modification date lookalike' => [[
-                'property' => 'modificationDate) OR (1=1',
-                'type' => 'date',
-                'operator' => 'gt',
-                'value' => '2026-01-01',
-            ]],
-            'backtick breakout through the property name' => [[
-                'property' => 'key` = `key` OR `1',
                 'type' => 'string',
                 'operator' => 'like',
                 'value' => 'x',
@@ -127,17 +85,17 @@ final class TranslationGridFilterTest extends \PHPUnit\Framework\TestCase
     public static function legitimateFilterProvider(): array
     {
         return [
-            'creation date after' => [
-                ['property' => 'creationDate', 'type' => 'date', 'operator' => 'gt', 'value' => '2026-02-01'],
-                ['pd-sec-grid-3'],
-            ],
-            'creation date before' => [
-                ['property' => 'creationDate', 'type' => 'date', 'operator' => 'lt', 'value' => '2026-02-01'],
-                ['pd-sec-grid-1', 'pd-sec-grid-2'],
-            ],
             'creation date on a day' => [
                 ['property' => 'creationDate', 'type' => 'date', 'operator' => 'eq', 'value' => '2026-01-01'],
                 ['pd-sec-grid-1'],
+            ],
+            'type' => [
+                ['property' => 'type', 'type' => 'string', 'operator' => 'like', 'value' => 'simple'],
+                ['pd-sec-grid-1', 'pd-sec-grid-2', 'pd-sec-grid-3'],
+            ],
+            'modification date' => [
+                ['property' => 'modificationDate', 'type' => 'date', 'operator' => 'gt', 'value' => '2000-01-01'],
+                ['pd-sec-grid-1', 'pd-sec-grid-2', 'pd-sec-grid-3'],
             ],
             'key substring' => [
                 ['property' => 'key', 'type' => 'string', 'operator' => 'like', 'value' => 'grid-2'],

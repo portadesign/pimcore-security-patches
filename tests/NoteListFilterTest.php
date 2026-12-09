@@ -8,116 +8,286 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 final class NoteListFilterTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminUserSession;
-    use \Portadesign\PimcoreSecurityPatches\Tests\Support\HostResidueGuard;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminActionProbe;
 
-    private const USERNAME = 'pd-sec-notelist-user';
+    private const USERNAME = 'PdSecNoteListUser';
 
-    private const MARKER = 'pd-sec-notelist-marker';
+    private const FIRST = 'PdSecNoteFirst';
 
-    private \Pimcore\Model\User $user;
+    private const SECOND = 'PdSecNoteSecond';
 
-    /**
-     * @var list<int>
-     */
-    private array $noteIds = [];
+    private const FIRST_DATE = '2026-01-01 12:00:00';
+
+    private const SECOND_DATE = '2026-01-03 12:00:00';
 
     protected function setUp(): void
     {
-        $this->deleteUserByName(self::USERNAME);
-        $this->removeFixtureNotes();
+        $this->authenticate(null);
+        $this->removeFixtures();
 
-        $this->user = \Pimcore\Model\User::create([
-            'parentId' => 0,
-            'name' => self::USERNAME,
-            'password' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
-            'active' => true,
-            'admin' => false,
-        ]);
-        $this->user->setPermissions(['notes_events']);
-        $this->user->save();
+        $this->createNote(self::FIRST, strtotime(self::FIRST_DATE));
+        $this->createNote(self::SECOND, strtotime(self::SECOND_DATE));
 
-        $this->authenticate(\Pimcore\Model\User::getById($this->user->getId()));
-
-        foreach (['a', 'b'] as $suffix) {
-            $note = new \Pimcore\Model\Element\Note();
-            $note->setCid(1);
-            $note->setCtype('asset');
-            $note->setDate(time());
-            $note->setType(self::MARKER);
-            $note->setTitle(self::MARKER . '-' . $suffix);
-            $note->save();
-            $this->noteIds[] = $note->getId();
-        }
+        $this->authenticate($this->createBackendUser(self::USERNAME, ['notes_events']));
     }
 
     protected function tearDown(): void
     {
         $this->authenticate(null);
-        $this->removeFixtureNotes();
-        $this->deleteUserByName(self::USERNAME);
+        $this->removeFixtures();
     }
 
-    public function testBacktickBreakoutThroughDateEqualityPropertyIsRejectedNotExecuted(): void
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function injectedPropertyProvider(): array
     {
-        $response = $this->noteList([
-            ['property' => 'type', 'operator' => 'eq', 'type' => 'string', 'value' => self::MARKER],
-            ['property' => 'date` = 0 OR `1', 'operator' => 'eq', 'type' => 'date', 'value' => date('Y-m-d')],
-        ]);
-
-        $payload = json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertTrue($payload['success']);
-        $this->assertSame(2, (int) $payload['total']);
+        return [
+            'backtick breakout' => ['date` = 0 OR 1=1 OR `date'],
+            'array' => [['date']],
+            'upper case column' => ['Date'],
+            'unknown column' => ['password'],
+            'boolean true loosely equals every allowed name' => [true],
+            'integer zero' => [0],
+        ];
     }
 
-    public function testControlTypeFilterStillMatchesFixtureNotes(): void
+    public function testDateFilterWithInjectedPropertyIsRejected(): void
     {
-        $response = $this->noteList([
-            ['property' => 'type', 'operator' => 'eq', 'type' => 'string', 'value' => self::MARKER],
-        ]);
+        foreach (self::injectedPropertyProvider() as $label => [$property]) {
+            $status = $this->statusOf(fn (): \Symfony\Component\HttpFoundation\Response => $this->noteList([
+                ['type' => 'date', 'operator' => 'eq', 'property' => $property, 'value' => '2026-01-01'],
+            ]));
 
-        $payload = json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame(400, $status, $label);
+        }
+    }
 
-        $this->assertTrue($payload['success']);
-        $this->assertSame(2, (int) $payload['total']);
+    public function testMissingPropertyIsRejected(): void
+    {
+        $status = $this->statusOf(fn (): \Symfony\Component\HttpFoundation\Response => $this->noteList([
+            ['type' => 'date', 'operator' => 'eq', 'value' => '2026-01-01'],
+        ]));
+
+        $this->assertSame(400, $status);
+    }
+
+    public function testStringFilterWithInjectedPropertyIsRejected(): void
+    {
+        $status = $this->statusOf(fn (): \Symfony\Component\HttpFoundation\Response => $this->noteList([
+            ['type' => 'string', 'operator' => 'like', 'property' => 'title` LIKE \'%\' OR `title', 'value' => 'x'],
+        ]));
+
+        $this->assertSame(400, $status);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function malformedFilterProvider(): array
+    {
+        return [
+            'string' => ['"x"'],
+            'number' => ['5'],
+            'boolean' => ['true'],
+            'list of numbers' => ['[5]'],
+            'list of strings' => ['["x"]'],
+            'list with null' => ['[null]'],
+            'object instead of a list of objects' => ['{"property":"date","type":"date","operator":"eq","value":"2026-01-01"}'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('malformedFilterProvider')]
+    public function testFilterThatIsNotAListOfFilterObjectsIsRejected(string $rawFilter): void
+    {
+        $status = $this->statusOf(fn (): \Symfony\Component\HttpFoundation\Response => $this->noteListRaw($rawFilter));
+
+        $this->assertSame(400, $status);
+    }
+
+    public function testLegitimateDateEqualityReturnsExactlyOneNote(): void
+    {
+        [$status, $body] = $this->respond(fn (): \Symfony\Component\HttpFoundation\Response => $this->noteList([
+            ['type' => 'date', 'operator' => 'eq', 'property' => 'date', 'value' => '2026-01-01'],
+        ]));
+
+        $this->assertSame(200, $status);
+        $this->assertSame([self::FIRST], $this->fixtureTitles($body));
+    }
+
+    /**
+     * @return array<string, array{array<string, string>, list<string>}>
+     */
+    public static function legitimateFilterProvider(): array
+    {
+        return [
+            'date after' => [['type' => 'date', 'operator' => 'gt', 'property' => 'date', 'value' => '2026-01-02'], [self::SECOND]],
+            'date before' => [['type' => 'date', 'operator' => 'lt', 'property' => 'date', 'value' => '2026-01-02'], [self::FIRST]],
+            'title substring' => [['type' => 'string', 'operator' => 'like', 'property' => 'title', 'value' => 'NoteSecond'], [self::SECOND]],
+            'description substring' => [['type' => 'string', 'operator' => 'like', 'property' => 'description', 'value' => 'PdSecNoteFirst description'], [self::FIRST]],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $filter
+     * @param list<string> $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('legitimateFilterProvider')]
+    public function testLegitimateFiltersStillSelectTheMatchingNotes(array $filter, array $expected): void
+    {
+        [$status, $body] = $this->respond(fn (): \Symfony\Component\HttpFoundation\Response => $this->noteList([
+            $filter,
+            ['type' => 'string', 'operator' => 'like', 'property' => 'title', 'value' => 'PdSecNote'],
+        ]));
+
+        $this->assertSame(200, $status);
+        $this->assertSame($expected, $this->fixtureTitles($body));
+    }
+
+    /**
+     * @return array<string, array{mixed, string}>
+     */
+    public static function queryParamsProvider(): array
+    {
+        return [
+            'backtick breakout' => ['date` = 0 OR 1=1 OR `date', 'eq'],
+            'backtick breakout lt' => ['date` = 0 OR 1=1 OR `date', 'lt'],
+            'backtick breakout gt' => ['date` = 0 OR 1=1 OR `date', 'gt'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('queryParamsProvider')]
+    public function testQueryParamsDateConditionQuotesTheProperty(string $property, string $operator): void
+    {
+        $condition = $this->queryParamsCondition($property, $operator);
+
+        $this->assertStringContainsString(\Pimcore\Db::get()->quoteIdentifier($property), $condition);
+        $this->assertStringNotContainsString(' ' . $property . ' ', $condition);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function nonStringPropertyProvider(): array
+    {
+        return [
+            'array' => [['date']],
+            'null' => [null],
+        ];
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function nonObjectEntryProvider(): array
+    {
+        return [
+            'number' => ['[5]'],
+            'string' => ['["date"]'],
+            'null' => ['[null]'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonObjectEntryProvider')]
+    public function testQueryParamsRejectsAnEntryThatIsNotAnObject(string $rawFilter): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        \Pimcore\Bundle\AdminBundle\Helper\QueryParams::getFilterCondition($rawFilter, []);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonStringPropertyProvider')]
+    public function testQueryParamsDateConditionRejectsNonStringProperty(mixed $property): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->queryParamsCondition($property, 'eq');
+    }
+
+    public function testQueryParamsDateConditionKeepsALegitimateProperty(): void
+    {
+        $condition = $this->queryParamsCondition('creationDate', 'eq');
+
+        $this->assertSame(2, substr_count($condition, '`creationDate`'));
+    }
+
+    private function queryParamsCondition(mixed $property, string $operator): string
+    {
+        $filter = new \stdClass();
+        $filter->type = 'date';
+        $filter->operator = $operator;
+        $filter->property = $property;
+        $filter->value = strtotime(self::FIRST_DATE);
+
+        $condition = \Pimcore\Bundle\AdminBundle\Helper\QueryParams::getFilterCondition(json_encode([$filter], JSON_THROW_ON_ERROR), []);
+
+        return (string) $condition;
+    }
+
+    private function noteListRaw(string $rawFilter): \Symfony\Component\HttpFoundation\Response
+    {
+        $controller = $this->adminController(\Pimcore\Bundle\AdminBundle\Controller\Admin\ElementController::class);
+
+        return $controller->noteListAction(new \Symfony\Component\HttpFoundation\Request(request: [
+            'filter' => $rawFilter,
+            'limit' => 200,
+        ]));
     }
 
     /**
      * @param list<array<string, mixed>> $filters
      */
-    private function noteList(array $filters): \Symfony\Component\HttpFoundation\JsonResponse
+    private function noteList(array $filters): \Symfony\Component\HttpFoundation\Response
     {
-        $controller = \Pimcore::getContainer()->get(\Pimcore\Bundle\AdminBundle\Controller\Admin\ElementController::class);
+        $controller = $this->adminController(\Pimcore\Bundle\AdminBundle\Controller\Admin\ElementController::class);
 
-        $request = new \Symfony\Component\HttpFoundation\Request([
-            'limit' => 50,
-            'start' => 0,
+        return $controller->noteListAction(new \Symfony\Component\HttpFoundation\Request(request: [
             'filter' => json_encode($filters, JSON_THROW_ON_ERROR),
-        ]);
-
-        return $controller->noteListAction($request);
+            'limit' => 200,
+        ]));
     }
 
-    private function removeFixtureNotes(): void
+    /**
+     * @param array<mixed> $body
+     *
+     * @return list<string>
+     */
+    private function fixtureTitles(array $body): array
     {
-        foreach ($this->noteIds as $id) {
-            $note = \Pimcore\Model\Element\Note::getById($id);
+        $titles = [];
 
-            if ($note instanceof \Pimcore\Model\Element\Note) {
-                $note->delete();
+        foreach ($body['data'] ?? [] as $note) {
+            if (str_starts_with((string) $note['title'], 'PdSecNote')) {
+                $titles[] = $note['title'];
             }
         }
 
-        $this->noteIds = [];
+        sort($titles);
 
-        $db = \Pimcore\Db::get();
-        $stray = $db->fetchFirstColumn('SELECT id FROM notes WHERE title LIKE ?', [self::MARKER . '%']);
-        foreach ($stray as $id) {
-            $note = \Pimcore\Model\Element\Note::getById((int) $id);
+        return $titles;
+    }
 
-            if ($note instanceof \Pimcore\Model\Element\Note) {
-                $note->delete();
-            }
+    private function createNote(string $title, int $date): void
+    {
+        $note = new \Pimcore\Model\Element\Note();
+        $note->setType('PdSecNoteType');
+        $note->setTitle($title);
+        $note->setDescription($title . ' description');
+        $note->setCtype('document');
+        $note->setCid(1);
+        $note->setDate($date);
+        $note->save();
+    }
+
+    private function removeFixtures(): void
+    {
+        $list = new \Pimcore\Model\Element\Note\Listing();
+        $list->setCondition('`title` LIKE ?', ['PdSecNote%']);
+
+        foreach ($list->load() as $note) {
+            $note->delete();
         }
+
+        $this->deleteUserByName(self::USERNAME);
     }
 }

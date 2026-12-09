@@ -46,7 +46,6 @@ final class LostPasswordLinkHostTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'foreign host' => ['evil.example'],
-            'foreign host with port' => ['evil.example:8080'],
             'foreign host with subdomain of the configured one' => ['lostlink.example.test.evil.example'],
         ];
     }
@@ -67,21 +66,6 @@ final class LostPasswordLinkHostTest extends \PHPUnit\Framework\TestCase
 
         $response = $this->postLostPassword(self::USERNAME, [
             'REMOTE_ADDR' => $this->trustedAddress(),
-            'HTTP_HOST' => self::DOMAIN,
-            'HTTP_X_FORWARDED_HOST' => 'evil.example',
-        ]);
-
-        $this->assertResetLinkToConfiguredDomain($response, 'http');
-    }
-
-    public function testControlForwardedHostFromUntrustedProxyIsIgnored(): void
-    {
-        $this->trustProxyNetwork(
-            \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_HOST | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO,
-        );
-
-        $response = $this->postLostPassword(self::USERNAME, [
-            'REMOTE_ADDR' => $this->untrustedAddress(),
             'HTTP_HOST' => self::DOMAIN,
             'HTTP_X_FORWARDED_HOST' => 'evil.example',
         ]);
@@ -153,6 +137,78 @@ final class LostPasswordLinkHostTest extends \PHPUnit\Framework\TestCase
 
         $this->assertNeutralResult($response);
         $this->assertSame([], $this->sentMails);
+    }
+
+    /**
+     * @return array<string, array{int, string, array<string, string>, string}>
+     */
+    public static function forwardedPortProvider(): array
+    {
+        $port = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PORT;
+        $proto = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO;
+
+        return [
+            'forwarded port from a trusted proxy' => [$port, 'trusted', ['HTTP_HOST' => 'allowed.example', 'HTTP_X_FORWARDED_PORT' => '8443'], ':8443'],
+            'forwarded default port from a trusted proxy' => [$port, 'trusted', ['HTTP_HOST' => 'allowed.example', 'HTTP_X_FORWARDED_PORT' => '80'], ''],
+            'forwarded port header not trusted' => [$proto, 'trusted', ['HTTP_HOST' => 'allowed.example:4444', 'HTTP_X_FORWARDED_PORT' => '8443'], ''],
+            'forwarded port from an untrusted address' => [$port, 'untrusted', ['HTTP_HOST' => 'allowed.example:4444', 'HTTP_X_FORWARDED_PORT' => '9999'], ''],
+            'host port without a forwarded port header' => [$port, 'trusted', ['HTTP_HOST' => 'allowed.example:4444'], ''],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('forwardedPortProvider')]
+    public function testOnlyAForwardedPortOfATrustedProxyIsCarriedIntoTheLink(int $trustedHeaders, string $peer, array $server, string $expectedPortSuffix): void
+    {
+        \Symfony\Component\HttpFoundation\Request::setTrustedHosts(['^lostlink\.example\.test$', '^allowed\.example$']);
+        $this->trustProxyNetwork($trustedHeaders);
+
+        $response = $this->postLostPassword(self::USERNAME, ['REMOTE_ADDR' => 'trusted' === $peer ? $this->trustedAddress() : $this->untrustedAddress()] + $server);
+
+        $this->assertNeutralResult($response);
+        $this->assertSame(
+            self::MAIL_INTRO . 'http://allowed.example' . $expectedPortSuffix . '/admin/login/login?token=' . $this->mailedToken() . '&reset=true',
+            $this->singleMail()['text'],
+        );
+    }
+
+    public function testConfiguredDomainIsTrimmedInTheLoginUrl(): void
+    {
+        $this->setSystemDomain('  ' . self::DOMAIN . ' ');
+
+        $this->assertStringStartsWith(
+            'http://' . self::DOMAIN . '/admin/login/login?token=',
+            (string) $this->loginUrlOfTheLostPasswordEvent(),
+        );
+    }
+
+    public function testBlankConfiguredDomainBuildsNoLoginUrl(): void
+    {
+        $this->setSystemDomain('  ');
+
+        $this->assertNull($this->loginUrlOfTheLostPasswordEvent());
+    }
+
+    private function loginUrlOfTheLostPasswordEvent(): ?string
+    {
+        $loginUrl = null;
+        $listener = static function (\Pimcore\Bundle\AdminBundle\Event\Login\LostPasswordEvent $event) use (&$loginUrl): void {
+            $loginUrl = $event->getLoginUrl();
+            $event->setSendMail(false);
+        };
+        \Pimcore::getEventDispatcher()->addListener(\Pimcore\Bundle\AdminBundle\Event\AdminEvents::LOGIN_LOSTPASSWORD, $listener);
+
+        try {
+            $response = $this->postLostPassword(self::USERNAME, ['REMOTE_ADDR' => $this->untrustedAddress(), 'HTTP_HOST' => 'evil.example']);
+        } finally {
+            \Pimcore::getEventDispatcher()->removeListener(\Pimcore\Bundle\AdminBundle\Event\AdminEvents::LOGIN_LOSTPASSWORD, $listener);
+        }
+
+        $this->assertSame(200, $response->getStatusCode());
+
+        return $loginUrl;
     }
 
     private function assertResetLinkToConfiguredDomain(\Symfony\Component\HttpFoundation\Response $response, string $scheme): void

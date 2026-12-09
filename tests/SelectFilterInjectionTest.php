@@ -7,13 +7,18 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 #[\PHPUnit\Framework\Attributes\Group('PD-2026-003')]
 final class SelectFilterInjectionTest extends \PHPUnit\Framework\TestCase
 {
-    public function testEqualsOperatorQuoteBreakoutMatchesNothing(): void
+    public function testEqualsOperatorEscapesTheValue(): void
     {
         $condition = $this->fieldDefinition()->getFilterCondition('sports car",(SELECT 1),"', '=', []);
 
-        $rows = \Pimcore\Db::get()->fetchFirstColumn('SELECT oo_id FROM object_query_CAR WHERE ' . $condition);
+        $this->assertSame("`carClass` = 'sports car\\\",(SELECT 1),\\\"' ", $condition);
+    }
 
-        $this->assertSame([], $rows);
+    public function testLikeOperatorEscapesWildcards(): void
+    {
+        $condition = $this->fieldDefinition()->getFilterCondition('sp_or%ts', 'LIKE', []);
+
+        $this->assertSame("`carClass` LIKE '%sp\\\\_or\\\\%ts%' ", $condition);
     }
 
     public function testControlLikeMatchesAllSportsCarRows(): void

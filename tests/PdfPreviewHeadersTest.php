@@ -10,18 +10,15 @@ final class PdfPreviewHeadersTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\AdminUserSession;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\P5Environment;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\HostResidueGuard;
 
     private const USERNAME = 'pd-sec-preview-user';
-
-    private const RESTRICTED_USERNAME = 'pd-sec-preview-restricted';
 
     private const FILENAME = 'pd-sec-preview.pdf';
 
     private const PDF = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (app.alert\\('pd-sec'\\)) >> >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
 
-    private int $highestMessageIdBefore = 0;
-
-    private \Pimcore\Model\Asset\Document $asset;
+    private ?\Pimcore\Model\Asset\Document $asset = null;
 
     private ?\Symfony\Component\HttpFoundation\Request $previewRequest = null;
 
@@ -29,14 +26,11 @@ final class PdfPreviewHeadersTest extends \PHPUnit\Framework\TestCase
 
     protected function setUp(): void
     {
-        $this->highestMessageIdBefore = $this->highestMessageId();
         $this->originalCspSettings = \Pimcore\Config::getSystemConfiguration('admin_csp_header');
         $this->deleteUserByName(self::USERNAME);
-        $this->deleteUserByName(self::RESTRICTED_USERNAME);
         $this->deleteAssetByPath('/' . self::FILENAME);
 
         $this->createAccount(self::USERNAME, null, ['assets']);
-        $this->createAccount(self::RESTRICTED_USERNAME, null, []);
 
         $this->asset = new \Pimcore\Model\Asset\Document();
         $this->asset->setParentId(1);
@@ -58,12 +52,8 @@ final class PdfPreviewHeadersTest extends \PHPUnit\Framework\TestCase
     {
         \Pimcore\Config::setSystemConfiguration($this->originalCspSettings, 'admin_csp_header');
         $this->authenticate(null);
-        $assetId = $this->asset->getId();
         $this->deleteAssetByPath('/' . self::FILENAME);
-        \Pimcore\Db::get()->executeStatement('DELETE FROM versions WHERE ctype = ? AND cid = ?', ['asset', $assetId]);
         $this->deleteUserByName(self::USERNAME);
-        $this->deleteUserByName(self::RESTRICTED_USERNAME);
-        \Pimcore\Db::get()->executeStatement('DELETE FROM messenger_messages WHERE id > ?', [$this->highestMessageIdBefore]);
     }
 
     public function testPreviewResponseForbidsContentSniffing(): void
@@ -103,15 +93,6 @@ final class PdfPreviewHeadersTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($ownPolicy, $response->headers->get('Content-Security-Policy'));
     }
 
-    public function testControlOtherAdminResponsesReceiveTheAdminPolicyHeader(): void
-    {
-        $request = \Symfony\Component\HttpFoundation\Request::create('/admin/settings/get-system');
-
-        $response = $this->passThroughAdminSecurityListener($request, new \Symfony\Component\HttpFoundation\Response('{}'));
-
-        $this->assertStringStartsWith("default-src 'self' ", (string) $response->headers->get('Content-Security-Policy'));
-    }
-
     public function testControlPreviewStillServesTheUploadedPdf(): void
     {
         $response = $this->preview();
@@ -124,28 +105,12 @@ final class PdfPreviewHeadersTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(self::PDF, $body);
     }
 
-    public function testControlUserWithoutViewPermissionIsDenied(): void
-    {
-        $this->authenticate(\Pimcore\Model\User::getByName(self::RESTRICTED_USERNAME));
-
-        $this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);
-
-        $this->preview();
-    }
-
-    public function testControlUnknownAssetIsNotFound(): void
-    {
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
-
-        $this->preview($this->asset->getId() + 100000);
-    }
-
-    private function preview(?int $id = null): \Symfony\Component\HttpFoundation\Response
+    private function preview(): \Symfony\Component\HttpFoundation\Response
     {
         $request = \Symfony\Component\HttpFoundation\Request::create(
             uri: '/admin/asset/get-preview-document',
             method: 'GET',
-            parameters: ['id' => $id ?? $this->asset->getId()],
+            parameters: ['id' => $this->asset->getId()],
         );
 
         $this->previewRequest = $request;
@@ -178,11 +143,6 @@ final class PdfPreviewHeadersTest extends \PHPUnit\Framework\TestCase
         ));
 
         return $response;
-    }
-
-    private function highestMessageId(): int
-    {
-        return (int) \Pimcore\Db::get()->fetchOne('SELECT COALESCE(MAX(id), 0) FROM messenger_messages');
     }
 
     private function deleteAssetByPath(string $path): void

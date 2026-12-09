@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-01T09:02:46Z",
-    "last_updated": "2026-12-01T09:02:46Z",
+    "timestamp": "2026-12-09T10:06:41Z",
+    "last_updated": "2026-12-09T10:06:41Z",
     "version": 4,
     "tooling": "pimcore-security-patches v10.6.2",
     "statements": [
@@ -110,7 +110,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-44739-custom-reports-sql.patch. Patched: Sql adapter findForbiddenKeyword() in getColumns() and getBaseQuery(). Error-based SELECT exfiltration through report SQL needs reports_config, which already allows arbitrary SELECT; the 11.5 line has the same property."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-44739-custom-reports-sql.patch. Patched: Sql adapter findForbiddenKeyword() in getColumns() and getBaseQuery(); CustomReportController::columnConfigAction() answers a Doctrine DBAL exception with 'Database error, see logs for details' and logs the original. UNION, system schemas and the error, time and file functions of the advisory are refused by the CVE-2026-55416 fragment scanner. Residual: with kernel debug on, AdminExceptionListener returns the database error text of the custom report data, chart, drill-down options and create-csv endpoints and of the newsletter calculate and send-test endpoints with a report address source; VERSION(), CURRENT_USER(), USER(), DATABASE() stay allowed."
         },
         {
             "vulnerability": {
@@ -131,7 +131,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch. Patched: Sql adapter fragment scanner, identifier checks, quoted field list and integer LIMIT."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch. Patched: Sql adapter fragment scanner run under the three MySQL quoting rules with the session sql_mode deciding open quotes, glued words and malformed literals; UNION, every INTO, system schemas, denied functions incl. ROLES_GRAPHML, KDF, BINLOG_GTID_POS, WSREP_SYNC_WAIT_UPTO_GTID and plugin UDFs (any case, quoted, non-ASCII look-alikes, after a leading number), @@ system variables, malformed literals and invalid UTF-8 are refused; identifier checks, field list in one backtick pair each, integer LIMIT. Also refused: NEXT VALUE FOR / PREVIOUS VALUE FOR and functions that write server or session state (SETVAL, NEXTVAL, LASTVAL, LAST_INSERT_ID, keyring, version token, audit log filter, firewall, group replication, failover, masking dictionary and rewriter functions, AUDIT_API_MESSAGE_EMIT_UDF, firewall cache reloads, group replication member actions, keyring rotation, InnoDB redo log archiving and consumer, page tracking, option tracker, Percona binlog utilities, DES_ENCRYPT/DES_DECRYPT, CONNECT JSON and BSON file functions incl. JSON_ARRAY_ADD/JSON_OBJECT_ADD and their BSON variants, MLE session state, identifiers and every string literal starting with jfile_/bfile_ after the leading bytes the server strips from a name (CONNECT reads the file named by an argument named jfile_...; values such as a = 'jfile_x' are refused too), sys_exec, sys_eval, sys_get, sys_set, sys_bineval). Residual: the function list is a deny list covering the built-ins and the vendor-shipped plugin, component and UDF libraries it names (a function the operator installs beyond those stays callable; read-only getters stay allowed), user variables, information functions without secrets, expensive queries not blockable by name, and tables of other databases the DB user can read (remedy: a DB user limited to the Pimcore schema). Behaviour change: stored reports with a backslash-escaped quote, @@, INTO, UNION or an alias named like a denied word fail (README upgrade notes)."
         },
         {
             "vulnerability": {
@@ -179,7 +179,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch. ClassDefinition::getById() and getByIdIgnoreCase() return null for an id stored before the fix that fails the anchored id check."
         },
         {
             "vulnerability": {
@@ -203,7 +203,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-5394-composite-index-sqli.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-5394-composite-index-sqli.patch. Keys are limited to 62 characters (index c_<key>, 64 maximum); an empty column list is refused; violations throw Pimcore\\Model\\Element\\ValidationException (422 for XHR admin requests) instead of InvalidArgumentException."
         },
         {
             "vulnerability": {
@@ -227,7 +227,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55220-unserialize-hardening.patch. The CustomLayout hunk of the 11.x patch does not apply: layouts are PHP files in 10.6.9."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55220-unserialize-hardening.patch. The CustomLayout hunk of the 11.x patch does not apply: layouts are PHP files in 10.6.9. Serialize::containsDisallowedClass() walks the serialized grammar as on the 11.5 line (v11.5.2): classes at any depth, C:/S: tokens, negative or oversized lengths and counts (a leading + is read as PHP reads it), depth 512, trailing data (PHP 8.1 ignores it), Carbon 2 dump members and references into them; unserializeAllowlisted() rejects the whole payload. unserializeSubtypes() (10.6 only, ecommerce) is built on the same walker."
         },
         {
             "vulnerability": {
@@ -251,7 +251,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-45162-unserialize-remaining.patch, patches/pimcore-CVE-2026-55220-unserialize-hardening.patch, patches/pimcore-CVE-2026-23493-http-error-log.patch, patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch. Fixed only with all four patches: remaining unserialize allowlists and HMAC-signed session elements, the CVE-2026-55220 allowlists, the error log detail view (CVE-2026-23493) and the WebDAV Tree::move() delete-log allowlist (CVE-2026-45260 patch, models/Asset/WebDAV/Tree.php). The CVE-2026-55220 patch must be applied first."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45162-unserialize-remaining.patch, patches/pimcore-CVE-2026-55220-unserialize-hardening.patch, patches/pimcore-CVE-2026-23493-http-error-log.patch, patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch. Fixed only with all four patches: remaining unserialize allowlists and HMAC-signed session elements, the CVE-2026-55220 allowlists, the error log detail view (CVE-2026-23493) and the WebDAV Tree::move() delete-log allowlist (CVE-2026-45260 patch, models/Asset/WebDAV/Tree.php). The CVE-2026-55220 patch must be applied first. Since v10.6.3 every remaining sink goes through Serialize::unserializeAllowlisted() (whole payload rejected, as on the 11.5 line), pricing rules, carts and mockups through the walker-based unserializeSubtypes(). Not restricted on purpose: Version, Recyclebin\\Item, Document\\Hardlink\\Service, Tool\\Cast, the DataObject\\Service layout clone and EncryptedField. Residual: unserializeSubtypes() autoloads identifier-shaped class names of a payload the walker accepted."
         },
         {
             "vulnerability": {
@@ -299,7 +299,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch. Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed."
         },
         {
             "vulnerability": {
@@ -323,7 +323,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch. WebDAV MOVE checks create, publish, delete or rename before any change; checks also run before Sabre deletes an overwritten destination The patch also carries the WebDAV delete-log allowlist hunk of CVE-2026-45162 (Tree::move())."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch. WebDAV MOVE follows the admin UI rules (rename for a rename, settings and create for a move, no publish), refuses locked assets, needs delete on the source and delete and publish on an overwritten destination, answers 409 for file/folder replacement and for a destination the user cannot list; checks run before Sabre deletes an overwritten destination. Delete log entries carry the deleting user and only that user's MOVE of a file restores a logged file; folders are never restored, so a folder MOVE never deletes a subtree. The patch also carries the WebDAV delete-log allowlist hunk of CVE-2026-45162 (Tree::move()), with its own restorable class list."
         },
         {
             "vulnerability": {
@@ -347,7 +347,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch. Word and XLIFF export reject elements without view permission; export jobs omit them"
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch. Word and XLIFF export reject elements without view permission (403) and skip data objects whose source language is outside lView; export jobs omit non-viewable elements; Word export files are bound to the user (<userId>_<id>.html). The job list and the Word routes need the translations permission (10.6.9 checks none, see PD-2026-013); the job list answers 400 for a type other than xliff or word and for non-scalar data, source or target."
         },
         {
             "vulnerability": {
@@ -856,7 +856,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-115891-notification-filter.patch. SQL injection through the property of /admin/notification/find-all filters; only title and date are accepted."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-115891-notification-filter.patch. SQL injection through the property of /admin/notification/find-all filters; only title and date are accepted, anything else throws Pimcore\\Model\\Element\\ValidationException (422 for XHR admin requests; v10.6.2 threw InvalidArgumentException)."
         },
         {
             "vulnerability": {
@@ -880,7 +880,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch. SQL injection through the field collection name in the data object listing JOIN; the name is quoted as a string literal. No 10.6.9 core caller passes request data to Listing\\Concrete::addFieldCollection(), so this is reachable only through custom code."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch. SQL injection through the field collection name in the data object listing JOIN; the name is quoted as a string literal, the join tables are quoted. Objectbrick\\Definition::getByKey() and Fieldcollection\\Definition::getByKey() return null for a key outside /^[a-zA-Z][a-zA-Z0-9_]*$/D before a definition file path is built: admin grid brick keys (fields[], filter JSON, column config, batch edit) such as ../x reached the include in 10.6.9 core. Listing\\Concrete::addFieldCollection()/addObjectbrick()/setObjectbricks() throw InvalidArgumentException for a key that names no definition with exactly that key, so a saved grid configuration naming a removed brick fails."
         },
         {
             "vulnerability": {
@@ -904,7 +904,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-5362-embed-editable-xss.patch. The advisory lists only 12.3.3, but the Embed editable of 10.6.9 echoed any stored value as markup (Embera autoEmbed returns text around URLs unchanged). The editable now outputs a single http(s) URL only and escapes URLs no provider recognises."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-5362-embed-editable-xss.patch. The advisory lists only 12.3.3, but the Embed editable of 10.6.9 echoed any stored value as markup (Embera autoEmbed returns text around URLs unchanged). The editable now outputs a single http(s) URL only (no Unicode separators, control or format characters, valid UTF-8; internationalised hosts and non-ASCII paths accepted) and escapes URLs no provider recognises."
         },
         {
             "vulnerability": {

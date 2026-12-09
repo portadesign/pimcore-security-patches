@@ -95,27 +95,17 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->call($action);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testReportWithoutAnySharingIsForbidden(string $action): void
+    public function testControlReportSharedWithUserIsAccessible(): void
     {
-        $this->createReport(shareGlobally: false);
-
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
-
-        $this->call($action);
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testControlReportSharedWithUserIsAccessible(string $action): void
-    {
+        $action = 'data';
         $this->createReport(shareGlobally: false, userNames: [self::USERNAME]);
 
         $this->assertSame(200, $this->call($action)->getStatusCode());
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testControlReportSharedWithRoleOfUserIsAccessible(string $action): void
+    public function testControlReportSharedWithRoleOfUserIsAccessible(): void
     {
+        $action = 'data';
         $this->createReport(shareGlobally: false, roleNames: [self::OTHER_ROLE, self::ROLE]);
 
         $this->assertSame(200, $this->call($action)->getStatusCode());
@@ -129,19 +119,9 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(200, $this->call($action)->getStatusCode());
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testControlAdminAccessesUnsharedReport(string $action): void
+    public function testControlReportEditorAccessesUnsharedReport(): void
     {
-        $admin = $this->createUser('pd-sec-share-admin', [], [], true);
-        $this->authenticate($admin);
-        $this->createReport(shareGlobally: false, userNames: [self::OTHER_USERNAME]);
-
-        $this->assertSame(200, $this->call($action)->getStatusCode());
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testControlReportEditorAccessesUnsharedReport(string $action): void
-    {
+        $action = 'data';
         $this->user->setPermissions(['reports', 'reports_config']);
         $this->user->save();
         $this->authenticate($this->user);
@@ -245,6 +225,17 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
 
         $this->assertDenied(fn () => $this->createCsvExport(['exportFile' => $name]));
         $this->assertSame(self::FOREIGN_CONTENT, file_get_contents($this->exportPath($name)));
+    }
+
+    public function testAdminIsAccessibleToAnUnsharedReport(): void
+    {
+        $admin = $this->createUser('pd-sec-share-admin', [], [], true);
+        $this->createReport(shareGlobally: false, userNames: [self::OTHER_USERNAME]);
+
+        $report = \Pimcore\Model\Tool\CustomReport\Config::getByName($this->reportName);
+
+        $this->assertInstanceOf(\Pimcore\Model\Tool\CustomReport\Config::class, $report);
+        $this->assertTrue($report->isAccessibleByUser($admin));
     }
 
     public function testControlOwnExportCanBeDownloaded(): void
@@ -479,6 +470,8 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         try {
             $action();
         } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException | \Symfony\Component\Security\Core\Exception\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+
             return;
         }
 

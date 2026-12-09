@@ -50,7 +50,7 @@ final class MailDocumentParamsTest extends \PHPUnit\Framework\TestCase
     public static function payloadProvider(): array
     {
         return [
-            'expression' => ['{{7*7}}'],
+            'expression' => ['{{ 7 * 7919 }}'],
             'statement' => ['{% set a = 1 %}x'],
             'filter on empty string' => ["{{ ''|trans }}"],
             'comment' => ['{# c #}'],
@@ -153,9 +153,9 @@ final class MailDocumentParamsTest extends \PHPUnit\Framework\TestCase
 
     private function assertPayloadStaysLiteral(string $payload, string $html, string $text): void
     {
-        $this->assertStringNotContainsString('49', $html);
+        $this->assertStringNotContainsString('55433', $html);
         $this->assertStringNotContainsString('1337', $html);
-        $this->assertStringNotContainsString('49', $text);
+        $this->assertStringNotContainsString('55433', $text);
         $this->assertStringNotContainsString('1337', $text);
         $this->assertStringContainsString(
             html_entity_decode(htmlspecialchars($payload), ENT_QUOTES),

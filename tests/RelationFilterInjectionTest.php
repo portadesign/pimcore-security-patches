@@ -7,22 +7,25 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 #[\PHPUnit\Framework\Attributes\Group('CVE-2025-27617')]
 final class RelationFilterInjectionTest extends \PHPUnit\Framework\TestCase
 {
-    public function testManyToOneEqualsOperatorQuoteBreakoutMatchesNothing(): void
+    public function testManyToOneEqualsOperatorEscapesTheValueAndQuotesTheColumn(): void
     {
         $condition = $this->fieldDefinition('manufacturer')->getFilterCondition("x',(SELECT 1),'", '=', []);
 
-        $rows = \Pimcore\Db::get()->fetchFirstColumn('SELECT oo_id FROM object_query_CAR WHERE ' . $condition);
-
-        $this->assertSame([], $rows);
+        $this->assertSame("`manufacturer__id` = 'x\\',(SELECT 1),\\''", $condition);
     }
 
-    public function testManyToManyObjectLikeOperatorQuoteBreakoutMatchesNothing(): void
+    public function testManyToManyObjectLikeOperatorEscapesEveryValueFragment(): void
     {
         $condition = $this->fieldDefinition('categories')->getFilterCondition("559',(SELECT 1),'", 'LIKE', []);
 
-        $rows = \Pimcore\Db::get()->fetchFirstColumn('SELECT oo_id FROM object_query_CAR WHERE ' . $condition);
+        $this->assertSame("(`categories` LIKE '%,559\\',%'  AND `categories` LIKE '%,(SELECT 1),%'  AND `categories` LIKE '%,\\',%' )", $condition);
+    }
 
-        $this->assertSame([], $rows);
+    public function testManyToManyObjectLikeOperatorEscapesWildcards(): void
+    {
+        $condition = $this->fieldDefinition('categories')->getFilterCondition('55_9%', 'LIKE', []);
+
+        $this->assertSame("(`categories` LIKE '%,55\\\\_9\\\\%,%' )", $condition);
     }
 
     public function testControlManufacturerIdMatchesKnownRows(): void

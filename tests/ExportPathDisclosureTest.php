@@ -114,6 +114,7 @@ final class ExportPathDisclosureTest extends \PHPUnit\Framework\TestCase
             $this->exportService(),
         ));
         $this->assertFileDoesNotExist($this->xliffFile(self::UNKNOWN_ID));
+        $this->assertFileDoesNotExist($this->userXliffFile(self::UNKNOWN_ID));
     }
 
     public function testCsvDownloadOfMissingExportDoesNotRevealFilesystemPath(): void
@@ -138,8 +139,8 @@ final class ExportPathDisclosureTest extends \PHPUnit\Framework\TestCase
             $this->exportService(),
         );
 
-        $this->assertSame(realpath($this->xliffFile(self::KNOWN_ID)), $response->getFile()->getRealPath());
-        $this->assertStringContainsString('pd-sec-pathdisclosure-title', (string) file_get_contents($this->xliffFile(self::KNOWN_ID)));
+        $this->assertSame(realpath($this->userXliffFile(self::KNOWN_ID)), $response->getFile()->getRealPath());
+        $this->assertStringContainsString('pd-sec-pathdisclosure-title', (string) file_get_contents($this->userXliffFile(self::KNOWN_ID)));
     }
 
     private function assertNotFoundWithoutPath(callable $action): void
@@ -250,6 +251,11 @@ final class ExportPathDisclosureTest extends \PHPUnit\Framework\TestCase
         return PIMCORE_SYSTEM_TEMP_DIRECTORY . '/' . $id . '.xliff';
     }
 
+    private function userXliffFile(string $id): string
+    {
+        return $this->xliffFile($this->admin->getId() . '_' . $id);
+    }
+
     private function traversalFile(): string
     {
         return $this->xliffFile(self::TRAVERSAL_ID);
@@ -259,6 +265,9 @@ final class ExportPathDisclosureTest extends \PHPUnit\Framework\TestCase
     {
         foreach ([self::KNOWN_ID, self::UNKNOWN_ID, self::TRAVERSAL_ID] as $id) {
             @unlink($this->xliffFile($id));
+            if (isset($this->admin)) {
+                @unlink($this->userXliffFile($id));
+            }
         }
 
         foreach ($this->exportFiles as $name) {

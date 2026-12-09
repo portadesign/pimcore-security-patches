@@ -15,6 +15,11 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
 
     private ?\Closure $persistenceSentinel = null;
 
+    /**
+     * @var array<string, string>
+     */
+    private array $storedFixtures = [];
+
     protected function tearDown(): void
     {
         if ($this->persistenceSentinel instanceof \Closure) {
@@ -24,6 +29,13 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
             $this->persistenceSentinel = null;
         }
 
+        foreach ($this->storedFixtures as $id => $name) {
+            \Pimcore\Db::get()->executeStatement('DELETE FROM `classes` WHERE `name` = ?', [$name]);
+            @unlink(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_' . $name . '.php');
+            \Pimcore\Cache\RuntimeCache::set('class_' . $id, null);
+        }
+
+        $this->storedFixtures = [];
         $this->authenticate(null);
         $this->deleteUserByName(self::PROBE_ADMIN);
     }
@@ -63,21 +75,6 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
             'class body breakout' => ['Foo{}x'],
             'path traversal' => ['../../xx'],
         ];
-    }
-
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function existingClassProvider(): array
-    {
-        $cases = [];
-
-        foreach (glob(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_*.php') ?: [] as $file) {
-            $name = substr(basename($file, '.php'), strlen('definition_'));
-            $cases[$name] = [$name];
-        }
-
-        return $cases;
     }
 
     /**
@@ -132,18 +129,6 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
         $class->save(false);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('existingClassProvider')]
-    public function testControlExistingHostClassPassesValidation(string $name): void
-    {
-        $this->installPersistenceSentinel();
-        $class = \Pimcore\Model\DataObject\ClassDefinition::getByName($name);
-        $this->assertInstanceOf(\Pimcore\Model\DataObject\ClassDefinition::class, $class);
-
-        $this->expectExceptionObject(new \RuntimeException('persistence reached'));
-
-        $class->save(false);
-    }
-
     #[\PHPUnit\Framework\Attributes\DataProvider('hostileBuilderInputProvider')]
     public function testGeneratedPhpNeverEmbedsHostileIdOrName(string $builder, string $id, string $name): void
     {
@@ -162,39 +147,6 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
             [$thrown instanceof \InvalidArgumentException, $this->lineContaining($code, [$id, $name])],
             'The ' . $builder . ' emitted PHP source containing the hostile id or name.',
         );
-    }
-
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function builderProvider(): array
-    {
-        return [
-            'class builder' => ['class builder'],
-            'listing builder' => ['listing builder'],
-        ];
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('builderProvider')]
-    public function testControlBuildersReproduceGeneratedFilesOfEveryHostClassByteForByte(string $builder): void
-    {
-        $names = array_map(
-            static fn (string $file): string => substr(basename($file, '.php'), strlen('definition_')),
-            glob(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_*.php') ?: [],
-        );
-        $this->assertCount(22, $names);
-
-        $mismatches = [];
-        foreach ($names as $name) {
-            $class = \Pimcore\Model\DataObject\ClassDefinition::getByName($name);
-            $this->assertInstanceOf(\Pimcore\Model\DataObject\ClassDefinition::class, $class);
-            $file = 'class builder' === $builder ? $class->getPhpClassFile() : $class->getPhpListingClassFile();
-            if ($this->build($builder, $class) !== file_get_contents($file)) {
-                $mismatches[] = $name;
-            }
-        }
-
-        $this->assertSame([], $mismatches);
     }
 
     /**
@@ -340,6 +292,84 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function storedInvalidIdProvider(): array
+    {
+        return [
+            'sql fragment' => ['97531 OR 1'],
+            'trailing newline' => ["97531\n"],
+            'backtick' => ['97531`'],
+            'leading underscore' => ['_97531'],
+            'dash' => ['97-531'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function storedValidIdProvider(): array
+    {
+        return [
+            'digit' => ['97531'],
+            'upper case' => ['PDSECCAR'],
+            'underscore' => ['pdsec_product_1'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedInvalidIdProvider')]
+    public function testGetByIdIgnoresAStoredInvalidId(string $id): void
+    {
+        $this->storeFixture($id);
+
+        $this->assertNull(\Pimcore\Model\DataObject\ClassDefinition::getById($id));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedInvalidIdProvider')]
+    public function testGetByIdIgnoreCaseIgnoresAStoredInvalidId(string $id): void
+    {
+        $this->storeFixture($id);
+
+        $this->assertNull(\Pimcore\Model\DataObject\ClassDefinition::getByIdIgnoreCase($id));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedValidIdProvider')]
+    public function testGetByIdLoadsAStoredValidId(string $id): void
+    {
+        $name = $this->storeFixture($id);
+
+        $class = \Pimcore\Model\DataObject\ClassDefinition::getById($id);
+
+        $this->assertInstanceOf(\Pimcore\Model\DataObject\ClassDefinition::class, $class);
+        $this->assertSame($name, $class->getName());
+        $this->assertSame($id, $class->getId());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedValidIdProvider')]
+    public function testGetByIdIgnoreCaseLoadsAStoredValidId(string $id): void
+    {
+        $name = $this->storeFixture($id);
+
+        $class = \Pimcore\Model\DataObject\ClassDefinition::getByIdIgnoreCase(strtolower($id));
+
+        $this->assertInstanceOf(\Pimcore\Model\DataObject\ClassDefinition::class, $class);
+        $this->assertSame($name, $class->getName());
+    }
+
+    private function storeFixture(string $id): string
+    {
+        $name = 'PdSecIdFixture' . substr(md5($id), 0, 8);
+        \Pimcore\Db::get()->executeStatement('INSERT INTO `classes` (`id`, `name`) VALUES (?, ?)', [$id, $name]);
+        $this->storedFixtures[$id] = $name;
+        file_put_contents(
+            PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_' . $name . '.php',
+            "<?php\n\nreturn \\Pimcore\\Model\\DataObject\\ClassDefinition::__set_state(['name' => '" . $name . "']);\n",
+        );
+
+        return $name;
+    }
+
     private function installPersistenceSentinel(): void
     {
         $this->persistenceSentinel = static function (): never {
@@ -422,7 +452,12 @@ final class ClassDefinitionIdentifierTest extends \PHPUnit\Framework\TestCase
 
     private function removeProbeClass(string $identifier): void
     {
-        $class = \Pimcore\Model\DataObject\ClassDefinition::getByName(self::PROBE_NAME);
+        $storedId = \Pimcore\Db::get()->fetchOne('SELECT `id` FROM `classes` WHERE `name` = ?', [self::PROBE_NAME]);
+        $class = false === $storedId ? null : \Pimcore\Model\DataObject\ClassDefinition::getById((string) $storedId, true);
+        if (false !== $storedId) {
+            \Pimcore\Cache\RuntimeCache::set('class_' . $storedId, null);
+        }
+
         if (!$class instanceof \Pimcore\Model\DataObject\ClassDefinition) {
             $class = $this->newClass(id: $identifier, name: self::PROBE_NAME);
         }

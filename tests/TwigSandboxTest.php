@@ -8,7 +8,10 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 #[\PHPUnit\Framework\Attributes\Group('CVE-2026-115894')]
 final class TwigSandboxTest extends \PHPUnit\Framework\TestCase
 {
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\HostResidueGuard;
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\P3SandboxRendering;
+
+    private const XMP_WITH_MARKER = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description><dc:title>pd-sec-xmp-marker</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>';
 
     protected function tearDown(): void
     {
@@ -139,6 +142,200 @@ final class TwigSandboxTest extends \PHPUnit\Framework\TestCase
         $this->expectException(\Twig\Sandbox\SecurityNotAllowedMethodError::class);
 
         $this->renderWithAllowedClasses('{{ pdo.errorCode() }}', [\Pimcore\Model\User::class]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function pathReadingTemplateProvider(): array
+    {
+        return [
+            'xmp data' => ['{{ image.getXMPData(path) is empty }}'],
+            'xmp data with other case' => ['{{ image.GETXMPDATA(path) is empty }}'],
+            'exif data' => ['{{ image.getEXIFData(path) is empty }}'],
+            'iptc data' => ['{{ image.getIPTCData(path) is empty }}'],
+            'dimensions' => ['{{ image.getDimensions(path) is empty }}'],
+            'dimensions with force' => ['{{ image.getDimensions(path, true) is empty }}'],
+            'video duration of a system file' => ["{{ video.getDurationFromBackend('/etc/hostname') }}"],
+            'video duration of the temp file' => ['{{ video.getDurationFromBackend(path) }}'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('pathReadingTemplateProvider')]
+    public function testAssetMethodsReadingAnArbitraryPathAreBlocked(string $template): void
+    {
+        $image = $this->createMetadataImage();
+        $file = $this->writeXmpFile();
+
+        try {
+            $this->assertGuardRefuses($template, ['image' => $image, 'video' => new \Pimcore\Model\Asset\Video(), 'path' => $file]);
+        } finally {
+            @unlink($file);
+            $image->delete();
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function embeddedMetaDataTemplateProvider(): array
+    {
+        return [
+            'handler without exiftool' => ['{{ image.handleEmbeddedMetaData(false, path) }}{{ image.getEmbeddedMetaData(false).title|default("none") }}'],
+            'handler with exiftool' => ['{{ image.handleEmbeddedMetaData(true, path) }}{{ image.getEmbeddedMetaData(false).title|default("none") }}'],
+            'handler with other case' => ['{{ image.HANDLEEMBEDDEDMETADATA(false, path) }}{{ image.getEmbeddedMetaData(false).title|default("none") }}'],
+            'handler followed by a forced getter' => ['{{ image.handleEmbeddedMetaData(false, path) }}{{ image.getEmbeddedMetaData(true, false).title|default("none") }}'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('embeddedMetaDataTemplateProvider')]
+    public function testEmbeddedMetaDataHandlerCannotReadAnArbitraryPath(string $template): void
+    {
+        $image = $this->createMetadataImage();
+        $image->setCustomSetting('embeddedMetaDataExtracted', null);
+        $this->assertEmpty($image->getCustomSetting('embeddedMetaDataExtracted'));
+        $this->assertFalse($image->getDataChanged());
+        $file = $this->writeXmpFile();
+
+        try {
+            $this->assertGuardRefuses($template, ['image' => $image, 'path' => $file]);
+            $this->assertEmpty($image->getCustomSetting('embeddedMetaData'));
+        } finally {
+            @unlink($file);
+            $image->delete();
+        }
+    }
+
+    public function testEmbeddedMetaDataOfTheOwnFileStaysReadable(): void
+    {
+        $image = $this->createMetadataImage(self::XMP_WITH_MARKER);
+        $image->setCustomSetting('embeddedMetaDataExtracted', null);
+        $image->setCustomSetting('embeddedMetaData', null);
+        $this->assertEmpty($image->getCustomSetting('embeddedMetaDataExtracted'));
+        $this->assertFalse($image->getDataChanged());
+
+        try {
+            $rendered = $this->renderSandboxed('{{ image.getEmbeddedMetaData(true, false).title|default("none") }}', ['image' => $image]);
+        } finally {
+            $image->delete();
+        }
+
+        $this->assertSame('pd-sec-xmp-marker', $rendered);
+    }
+
+    public function testAssetMetadataOfTheOwnFileStaysReadable(): void
+    {
+        $image = $this->createMetadataImage();
+
+        try {
+            $rendered = $this->renderSandboxed(
+                '{{ image.getXMPData() is empty }}|{{ image.getEXIFData() is empty }}|{{ image.getIPTCData() is empty }}|{{ image.getDimensions().width }}x{{ image.getDimensions().height }}',
+                ['image' => $image],
+            );
+        } finally {
+            $image->delete();
+        }
+
+        $this->assertSame('1|1|1|1x1', $rendered);
+    }
+
+    public function testPathArgumentIsRefusedAfterTheOwnFileWasRead(): void
+    {
+        $image = $this->createMetadataImage(self::XMP_WITH_MARKER);
+        $image->setCustomSetting('embeddedMetaDataExtracted', null);
+        $image->setCustomSetting('embeddedMetaData', null);
+        $file = $this->writeXmpFile();
+
+        try {
+            $this->assertGuardRefuses(
+                '{{ image.getEmbeddedMetaData(true, false).title|default("none") }}|{{ image.getXMPData(path) is empty }}',
+                ['image' => $image, 'path' => $file],
+            );
+        } finally {
+            @unlink($file);
+            $image->delete();
+        }
+    }
+
+    public function testPathArgumentsStayUsableOutsideTheSandbox(): void
+    {
+        $this->disableSandbox();
+        $image = $this->createMetadataImage();
+        $file = $this->writeXmpFile();
+        $png = $this->writePngFile();
+
+        try {
+            $this->assertSame('pd-sec-xmp-marker', $image->getXMPData($file)['title'] ?? null);
+            $this->assertSame([], $image->getEXIFData($png));
+            $this->assertSame([], $image->getIPTCData($png));
+            $this->assertSame(['width' => 1, 'height' => 1], $image->getDimensions($png, true));
+            $this->assertNotInstanceOf(\Twig\Sandbox\SecurityError::class, $this->throwableOf(
+                static fn (): mixed => (new \Pimcore\Model\Asset\Video())->getDurationFromBackend($png),
+            ));
+        } finally {
+            @unlink($file);
+            @unlink($png);
+            $image->delete();
+        }
+    }
+
+    private function throwableOf(callable $call): ?\Throwable
+    {
+        try {
+            $call();
+        } catch (\Throwable $throwable) {
+            return $throwable;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function assertGuardRefuses(string $template, array $context): void
+    {
+        try {
+            $rendered = $this->renderSandboxed($template, $context);
+        } catch (\Twig\Sandbox\SecurityError $error) {
+            $this->assertSame(\Twig\Sandbox\SecurityError::class, $error::class, 'the guard throws the plain sandbox error: ' . $error->getMessage());
+
+            return;
+        }
+
+        $this->fail('The path argument was not refused, the template rendered ' . var_export($rendered, true));
+    }
+
+    private function writeXmpFile(): string
+    {
+        $file = PIMCORE_SYSTEM_TEMP_DIRECTORY . '/pd-sec-xmp-' . bin2hex(random_bytes(4)) . '.xmp';
+        file_put_contents($file, self::XMP_WITH_MARKER);
+
+        return $file;
+    }
+
+    private function writePngFile(): string
+    {
+        $file = PIMCORE_SYSTEM_TEMP_DIRECTORY . '/pd-sec-png-' . bin2hex(random_bytes(4)) . '.png';
+        file_put_contents($file, $this->pngBytes());
+
+        return $file;
+    }
+
+    private function pngBytes(): string
+    {
+        return (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    }
+
+    private function createMetadataImage(string $appendedBytes = ''): \Pimcore\Model\Asset\Image
+    {
+        $image = \Pimcore\Model\Asset::create(1, [
+            'filename' => 'pd_sec_meta_' . bin2hex(random_bytes(4)) . '.png',
+            'data' => $this->pngBytes() . $appendedBytes,
+        ]);
+        \assert($image instanceof \Pimcore\Model\Asset\Image);
+
+        return $image;
     }
 
     /**

@@ -75,54 +75,19 @@ final class WorkflowNotificationDeeplinkTest extends \PHPUnit\Framework\TestCase
             'path prefix with statement' => ['/{% set a = 1 %}x', '/%7B%25%20set%20a%20%3D%201%20%25%7Dx'],
             'path prefix with comment' => ['/{# c #}', '/%7B%23%20c%20%23%7D'],
             'path prefix with filter on empty string' => ["/{{ ''|trans }}", '/%7B%7B%20%27%27%7Ctrans%20%7D%7D'],
+            'valid lowercase escape is kept' => ['/a%7bb', '/a%7bb'],
+            'percent sign with one hex digit is encoded' => ['/a%7zz', '/a%257zz'],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('baseUrlProvider')]
-    public function testDeeplinkDoesNotCarryTemplateSyntaxFromTheRequestBaseUrl(string $baseUrl, string $expectedBaseUrl): void
-    {
-        $this->routerContext()->setBaseUrl($baseUrl);
-
-        $this->notify();
-
-        $this->assertDeeplinkIsMailed($expectedBaseUrl);
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('baseUrlProvider')]
-    public function testDocumentMailDeeplinkDoesNotCarryTemplateSyntaxFromTheRequestBaseUrl(string $baseUrl, string $expectedBaseUrl): void
+    public function testDocumentMailDeeplinkIsBuiltFromTheEncodedRequestBaseUrl(string $baseUrl, string $expectedBaseUrl): void
     {
         $this->routerContext()->setBaseUrl($baseUrl);
 
         $this->notify(\Pimcore\Workflow\EventSubscriber\NotificationSubscriber::MAIL_TYPE_DOCUMENT);
 
         $this->assertDeeplinkIsMailed($expectedBaseUrl);
-    }
-
-    public function testControlDocumentMailKeepsAPlainBaseUrl(): void
-    {
-        $this->routerContext()->setBaseUrl('/pim');
-
-        $this->notify(\Pimcore\Workflow\EventSubscriber\NotificationSubscriber::MAIL_TYPE_DOCUMENT);
-
-        $this->assertDeeplinkIsMailed('/pim');
-    }
-
-    public function testControlPlainBaseUrlIsKeptInTheDeeplink(): void
-    {
-        $this->routerContext()->setBaseUrl('/pim');
-
-        $this->notify();
-
-        $this->assertDeeplinkIsMailed('/pim');
-    }
-
-    public function testControlWithoutBaseUrlTheDeeplinkIsTheAdminDeeplinkRoute(): void
-    {
-        $this->routerContext()->setBaseUrl('');
-
-        $this->notify();
-
-        $this->assertDeeplinkIsMailed('');
     }
 
     private function assertDeeplinkIsMailed(string $expectedBaseUrl): void

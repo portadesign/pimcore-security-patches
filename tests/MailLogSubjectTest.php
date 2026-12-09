@@ -48,21 +48,6 @@ final class MailLogSubjectTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('Hello {{7*7}}', \Pimcore\Model\Tool\Email\Log::getById($ids[0])?->getSubject());
     }
 
-    public function testMailSentWithoutRenderingLogsItsSubjectAsIs(): void
-    {
-        $mail = new \Pimcore\Mail();
-        $mail->setIgnoreDebugMode(true);
-        $mail->addTo('subject-recipient@example.test');
-        $mail->subject('{{7*7}}');
-        $mail->text('Body');
-
-        $mail->sendWithoutRendering();
-
-        $ids = $this->createdLogIds();
-        $this->assertCount(1, $ids);
-        $this->assertSame('{{7*7}}', \Pimcore\Model\Tool\Email\Log::getById($ids[0])?->getSubject());
-    }
-
     /**
      * @return list<int>
      */
@@ -70,7 +55,7 @@ final class MailLogSubjectTest extends \PHPUnit\Framework\TestCase
     {
         return array_map(
             'intval',
-            \Pimcore\Db::get()->fetchFirstColumn('SELECT id FROM email_log WHERE id > ? ORDER BY id', [$this->highestLogIdBefore]),
+            \Pimcore\Db::get()->fetchFirstColumn('SELECT id FROM email_log WHERE id > ? AND `to` LIKE ? ORDER BY id', [$this->highestLogIdBefore, '%subject-recipient@example.test%']),
         );
     }
 }

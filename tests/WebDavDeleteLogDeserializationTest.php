@@ -14,8 +14,6 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
 
     private const USERNAME = 'pd-sec-deletelog-user';
 
-    private const ADMIN_USERNAME = 'pd-sec-deletelog-admin';
-
     private const FOLDER = 'pd-sec-deletelog';
 
     private const SOURCE_DATA = 'pd-sec-deletelog-source-data';
@@ -25,8 +23,6 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
     private const BASE_URI = '/asset/webdav/';
 
     private \Pimcore\Model\User $user;
-
-    private \Pimcore\Model\User $admin;
 
     private \Pimcore\Model\Asset\Folder $folder;
 
@@ -45,8 +41,7 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
         $this->folder = $this->createAssetFolder(parentId: 1, filename: self::FOLDER);
         $this->source = \Pimcore\Model\Asset::create($this->folder->getId(), ['filename' => 'source.txt', 'data' => self::SOURCE_DATA]);
 
-        $this->admin = $this->createUser(self::ADMIN_USERNAME, true);
-        $this->user = $this->createUser(self::USERNAME, false);
+        $this->user = $this->createUser(self::USERNAME);
 
         $workspace = new \Pimcore\Model\User\Workspace\Asset();
         $workspace->setCid($this->folder->getId());
@@ -73,7 +68,7 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
             static fn (): \Portadesign\PimcoreSecurityPatches\Tests\Support\DeserializationCanary => new \Portadesign\PimcoreSecurityPatches\Tests\Support\DeserializationCanary(),
         );
         \Pimcore\Model\Asset\WebDAV\Service::saveDeleteLog([
-            '/' . self::FOLDER . '/ghost.txt' => ['id' => 0, 'timestamp' => time(), 'data' => $payload],
+            '/' . self::FOLDER . '/ghost.txt' => ['id' => 0, 'userId' => $this->user->getId(), 'timestamp' => time(), 'data' => $payload],
         ]);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
@@ -89,10 +84,8 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
     public function testControlLegitimateDeleteLogEntryIsRestored(): void
     {
         $ghost = \Pimcore\Model\Asset::create($this->folder->getId(), ['filename' => 'ghost.txt', 'data' => self::GHOST_DATA]);
-        $this->authenticate($this->admin);
         $this->assertSame(204, $this->request('DELETE', '/' . self::FOLDER . '/ghost.txt'));
         $this->assertArrayHasKey('/' . self::FOLDER . '/ghost.txt', \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
-        $this->authenticate($this->user);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
 
@@ -108,10 +101,8 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
         $this->overrideAssetClass(\Pimcore\Model\Asset\Text::class, \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenTextAsset::class);
         $ghost = \Pimcore\Model\Asset::create($this->folder->getId(), ['filename' => 'ghost.txt', 'data' => self::GHOST_DATA]);
         $this->assertInstanceOf(\Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenTextAsset::class, $ghost);
-        $this->authenticate($this->admin);
         $this->assertSame(204, $this->request('DELETE', '/' . self::FOLDER . '/ghost.txt'));
         $this->assertArrayHasKey('/' . self::FOLDER . '/ghost.txt', \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
-        $this->authenticate($this->user);
 
         $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt');
 
@@ -127,10 +118,8 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
     {
         $this->overrideAssetClass(\Pimcore\Model\Asset\Text::class, \Portadesign\PimcoreSecurityPatches\Tests\Support\OverriddenTextAsset::class);
         $ghost = \Pimcore\Model\Asset::create($this->folder->getId(), ['filename' => 'ghost.txt', 'data' => self::GHOST_DATA]);
-        $this->authenticate($this->admin);
         $this->assertSame(204, $this->request('DELETE', '/' . self::FOLDER . '/ghost.txt'));
         $this->restoreAssetClassOverride();
-        $this->authenticate($this->user);
 
         $this->assertArrayNotHasKey('/' . self::FOLDER . '/ghost.txt', \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog());
         $this->assertSame(201, $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/ghost.txt'));
@@ -191,16 +180,16 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
         $this->originalFactoryState = null;
     }
 
-    private function createUser(string $name, bool $admin): \Pimcore\Model\User
+    private function createUser(string $name): \Pimcore\Model\User
     {
         $user = \Pimcore\Model\User::create([
             'parentId' => 0,
             'name' => $name,
             'password' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
             'active' => true,
-            'admin' => $admin,
+            'admin' => false,
         ]);
-        $user->setPermissions($admin ? [] : ['assets']);
+        $user->setPermissions(['assets']);
         $user->save();
 
         return $user;
@@ -212,13 +201,9 @@ final class WebDavDeleteLogDeserializationTest extends \PHPUnit\Framework\TestCa
             $this->deleteUserByName(self::USERNAME);
         } finally {
             try {
-                $this->deleteUserByName(self::ADMIN_USERNAME);
+                $this->deleteAssetByPath('/' . self::FOLDER);
             } finally {
-                try {
-                    $this->deleteAssetByPath('/' . self::FOLDER);
-                } finally {
-                    $this->pruneDeleteLog();
-                }
+                $this->pruneDeleteLog();
             }
         }
     }

@@ -19,11 +19,6 @@ final class LogMailMaintenanceTest extends \PHPUnit\Framework\TestCase
     private array $originalConfiguration = [];
 
     /**
-     * @var array<int, int|string|null>
-     */
-    private array $foreignCheckState = [];
-
-    /**
      * @var list<string>
      */
     private array $sentHtml = [];
@@ -47,17 +42,7 @@ final class LogMailMaintenanceTest extends \PHPUnit\Framework\TestCase
             ],
         ], 'applicationlog');
 
-        $this->deleteOwnRows();
-        $this->foreignCheckState = [];
-        $foreignRows = $this->db->fetchAllAssociative(
-            'SELECT id, maintenanceChecked FROM application_logs WHERE maintenanceChecked IS NULL OR maintenanceChecked != 1'
-        );
-        foreach ($foreignRows as $row) {
-            $this->foreignCheckState[(int) $row['id']] = $row['maintenanceChecked'];
-        }
-        $this->db->executeStatement(
-            'UPDATE application_logs SET maintenanceChecked = 1 WHERE maintenanceChecked IS NULL OR maintenanceChecked != 1'
-        );
+        $this->db->beginTransaction();
 
         $this->sentHtml = [];
         $this->sentText = [];
@@ -77,10 +62,10 @@ final class LogMailMaintenanceTest extends \PHPUnit\Framework\TestCase
             \Pimcore::getEventDispatcher()->removeListener(\Pimcore\Event\MailEvents::PRE_SEND, $this->mailListener);
         }
 
-        $this->deleteOwnRows();
-        foreach ($this->foreignCheckState as $id => $state) {
-            $this->db->executeStatement('UPDATE application_logs SET maintenanceChecked = ? WHERE id = ?', [$state, $id]);
+        if ($this->db->isTransactionActive()) {
+            $this->db->rollBack();
         }
+
         \Pimcore\Config::setSystemConfiguration($this->originalConfiguration);
     }
 
@@ -132,10 +117,5 @@ final class LogMailMaintenanceTest extends \PHPUnit\Framework\TestCase
             'component' => self::COMPONENT,
             'source' => 'LogMailMaintenanceTest',
         ]);
-    }
-
-    private function deleteOwnRows(): void
-    {
-        $this->db->executeStatement('DELETE FROM application_logs WHERE component = ?', [self::COMPONENT]);
     }
 }

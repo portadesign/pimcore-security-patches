@@ -24,10 +24,6 @@ final class NotificationMailRenderingTest extends \PHPUnit\Framework\TestCase
      */
     private ?array $originalGeneral = null;
 
-    private int $highestLogIdBefore = 0;
-
-    private int $highestNoteIdBefore = 0;
-
     /**
      * @var list<string>
      */
@@ -45,10 +41,7 @@ final class NotificationMailRenderingTest extends \PHPUnit\Framework\TestCase
 
     protected function setUp(): void
     {
-        $db = \Pimcore\Db::get();
-        $this->highestLogIdBefore = (int) $db->fetchOne('SELECT COALESCE(MAX(id), 0) FROM email_log');
-        $this->highestNoteIdBefore = (int) $db->fetchOne('SELECT COALESCE(MAX(id), 0) FROM notes');
-
+        $this->removeNotes();
         \Pimcore\Model\User::getByName(self::RECIPIENT)?->delete();
         $user = \Pimcore\Model\User::create([
             'parentId' => 0,
@@ -85,28 +78,14 @@ final class NotificationMailRenderingTest extends \PHPUnit\Framework\TestCase
 
         \Pimcore\Config::setSystemConfiguration($this->originalGeneral, 'general');
         @unlink($this->templateFile());
-        $db = \Pimcore\Db::get();
-        $db->executeStatement('DELETE FROM notes WHERE id > ?', [$this->highestNoteIdBefore]);
-        foreach ($db->fetchFirstColumn('SELECT id FROM email_log WHERE id > ?', [$this->highestLogIdBefore]) as $id) {
-            \Pimcore\Model\Tool\Email\Log::getById((int) $id)?->delete();
-        }
+        $this->removeNotes();
         \Pimcore\Model\User::getByName(self::RECIPIENT)?->delete();
-    }
-
-    public function testWorkflowNotificationKeepsNoteTextLiteral(): void
-    {
-        $this->createNote('pd2026002-note-{{7*7}}-end');
-
-        $this->notify('notified');
-
-        $this->assertCount(1, $this->sentHtml);
-        $this->assertStringContainsString('<p>pd2026002-note-{{7*7}}-end</p>', $this->sentHtml[0]);
     }
 
     public function testWorkflowNotificationIsSentAsBuiltWithAbsolutePathsInlineCssAndPlainText(): void
     {
         file_put_contents($this->templateFile(), <<<'TWIG'
-<html><head><style>p { color: red; }</style></head><body><style>.inner { color: blue; }</style><script>var pdSecP3 = 1;</script><p>{{ subject.getKey() }}|{{ note_description }}</p><a href="/relative/page">link</a><img src="/img/logo.png"></body></html>
+<html><head><title>pd-sec-title</title><style>p { color: red; }</style></head><body><style>.inner { color: blue; }</style><script>var pdSecP3 = 1;</script><p>{{ subject.getKey() }}|{{ note_description }}</p><a href="/relative/page">link</a><img src="/img/logo.png"></body></html>
 TWIG);
         $this->createNote('pd2026002-note-{{7*7}}');
 
@@ -118,7 +97,10 @@ TWIG);
                 'html' => [
                     "<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\" \"http://www.w3.org/TR/REC-html40/loose.dtd\">\n"
                     . "<html>\n"
-                    . "<head><style>p { color: red; }</style></head>\n"
+                    . "<head>\n"
+                    . "<title>pd-sec-title</title>\n"
+                    . "<style>p { color: red; }</style>\n"
+                    . "</head>\n"
                     . "<body>\n"
                     . "<style>.inner { color: blue; }</style>\n"
                     . "<script>var pdSecP3 = 1;</script><p style=\"color: red;\">notified-{{7*7}}|pd2026002-note-{{7*7}}</p>\n"
@@ -149,14 +131,9 @@ TWIG);
         $this->assertStringContainsString('<a href="http://configured.example.test/admin/login/deeplink?object_990017_object" target="_blank">', $this->sentHtml[0]);
     }
 
-    public function testControlWorkflowNotificationDeliversPlainNoteText(): void
+    private function removeNotes(): void
     {
-        $this->createNote('pd2026002-plain-note');
-
-        $this->notify('notified');
-
-        $this->assertCount(1, $this->sentHtml);
-        $this->assertStringContainsString('<p>pd2026002-plain-note</p>', $this->sentHtml[0]);
+        \Pimcore\Db::get()->executeStatement('DELETE FROM notes WHERE cid = ? AND ctype = ?', [self::ELEMENT_ID, 'object']);
     }
 
     private function templateFile(): string

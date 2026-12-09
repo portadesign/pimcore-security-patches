@@ -8,7 +8,7 @@ namespace Portadesign\PimcoreSecurityPatches\Tests;
 final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\P3SandboxRendering;
-    use \Portadesign\PimcoreSecurityPatches\Tests\Support\P3MessengerQueueBaseline;
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\HostResidueGuard;
 
     private const PARENT_KEY = 'pd-sec-p3-objecttypes';
 
@@ -16,7 +16,6 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
 
     protected function setUp(): void
     {
-        $this->recordMessengerQueueBaseline();
         $this->deleteFixture();
         $parent = $this->createFolder(self::PARENT_KEY, 1);
         foreach (['child-a', 'child-b', 'empty'] as $key) {
@@ -28,17 +27,6 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
     {
         $this->disableSandbox();
         $this->deleteFixture();
-        $this->purgeMessengerQueueSinceBaseline();
-    }
-
-    public function testChildrenListingIgnoresInjectedObjectTypes(): void
-    {
-        $this->assertSame([], $this->keysOf($this->folder('empty')->getChildren([self::PAYLOAD])));
-    }
-
-    public function testSiblingListingIgnoresInjectedObjectTypes(): void
-    {
-        $this->assertSame([], $this->keysOf($this->folder('child-a')->getSiblings([self::PAYLOAD])));
     }
 
     public function testHasChildrenIgnoresInjectedObjectTypes(): void
@@ -72,6 +60,7 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(
             [
                 'folder' => ['child-a', 'child-b', 'empty'],
+                'folder plus an injected type' => ['child-a', 'child-b', 'empty'],
                 'object' => [],
                 'has folder children' => true,
                 'has object children' => false,
@@ -81,6 +70,7 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
             ],
             [
                 'folder' => $this->keysOf($parent->getChildren(['folder'])),
+                'folder plus an injected type' => $this->keysOf($this->folder(self::PARENT_KEY)->getChildren(['folder', self::PAYLOAD])),
                 'object' => $this->keysOf($this->folder(self::PARENT_KEY)->getChildren(['object'])),
                 'has folder children' => $this->folder(self::PARENT_KEY)->hasChildren(['folder']),
                 'has object children' => $this->folder(self::PARENT_KEY)->hasChildren(['object']),
@@ -91,29 +81,69 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
         );
     }
 
+    public function testObjectAndVariantTypesSelectOnlyTheirOwnRows(): void
+    {
+        $folder = $this->folder(self::PARENT_KEY);
+        $object = $this->createAccessoryPart('obj-a', $folder->getId(), \Pimcore\Model\DataObject::OBJECT_TYPE_OBJECT);
+        $this->createAccessoryPart('obj-b', $folder->getId(), \Pimcore\Model\DataObject::OBJECT_TYPE_OBJECT);
+        foreach (['var-1', 'var-2'] as $key) {
+            $this->createAccessoryPart($key, $object->getId(), \Pimcore\Model\DataObject::OBJECT_TYPE_VARIANT);
+        }
+        $listing = new \Pimcore\Model\DataObject\Listing();
+        $listing->setCondition('o_parentId = ?', [$object->getId()]);
+        $listing->setObjectTypes(['variant']);
+
+        $this->assertSame(
+            [
+                'objects below folder' => ['obj-a', 'obj-b'],
+                'folder has objects' => true,
+                'object has object sibling' => true,
+                'object amount below folder' => 2,
+                'variants of object' => ['var-1', 'var-2'],
+                'objects below object' => [],
+                'objects and variants below object' => ['var-1', 'var-2'],
+                'has variants' => true,
+                'has objects below object' => false,
+                'variant has variant sibling' => true,
+                'variant has object sibling' => false,
+                'variant amount' => 2,
+                'object amount' => 0,
+                'listing of variants' => ['var-1', 'var-2'],
+            ],
+            [
+                'objects below folder' => $this->keysOf($this->folder(self::PARENT_KEY)->getChildren(['object'])),
+                'folder has objects' => $this->folder(self::PARENT_KEY)->hasChildren(['object']),
+                'object has object sibling' => $this->part('obj-a')->hasSiblings(['object']),
+                'object amount below folder' => $this->folder(self::PARENT_KEY)->getDao()->getChildAmount(['object']),
+                'variants of object' => $this->keysOf($this->part('obj-a')->getChildren(['variant'])),
+                'objects below object' => $this->keysOf($this->part('obj-a')->getChildren(['object'])),
+                'objects and variants below object' => $this->keysOf($this->part('obj-a')->getChildren(['object', 'variant'])),
+                'has variants' => $this->part('obj-a')->hasChildren(['variant']),
+                'has objects below object' => $this->part('obj-a')->hasChildren(['object']),
+                'variant has variant sibling' => $this->part('obj-a/var-1')->hasSiblings(['variant']),
+                'variant has object sibling' => $this->part('obj-a/var-1')->hasSiblings(['object']),
+                'variant amount' => $this->part('obj-a')->getDao()->getChildAmount(['variant']),
+                'object amount' => $this->part('obj-a')->getDao()->getChildAmount(['object']),
+                'listing of variants' => $this->keysOf($listing->load()),
+            ],
+        );
+    }
+
     /**
-     * @return array<string, array{string, string, string}>
+     * @return array<string, array{string, string}>
      */
     public static function sandboxedCallProvider(): array
     {
         return [
-            'children' => ["{% set found = folder.getChildren(types) %}{{ found ? 'rows' : 'none' }}", 'empty', self::PARENT_KEY],
-            'siblings' => ["{% set found = folder.getSiblings(types) %}{{ found ? 'rows' : 'none' }}", 'child-a', 'child-a'],
-            'has children' => ["{{ folder.hasChildren(types) ? 'rows' : 'none' }}", 'empty', self::PARENT_KEY],
-            'has siblings' => ["{{ folder.hasSiblings(types) ? 'rows' : 'none' }}", 'child-a', 'child-a'],
+            'children' => ["{% set found = folder.getChildren(types) %}{{ found ? 'rows' : 'none' }}", self::PARENT_KEY],
+            'siblings' => ["{% set found = folder.getSiblings(types) %}{{ found ? 'rows' : 'none' }}", 'child-a'],
+            'has children' => ["{{ folder.hasChildren(types) ? 'rows' : 'none' }}", self::PARENT_KEY],
+            'has siblings' => ["{{ folder.hasSiblings(types) ? 'rows' : 'none' }}", 'child-a'],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('sandboxedCallProvider')]
-    public function testSandboxedTemplateGetsNoRowsForInjectedObjectTypes(string $template, string $key): void
-    {
-        $rendered = $this->renderSandboxed($template, ['folder' => $this->folder($key), 'types' => [self::PAYLOAD]]);
-
-        $this->assertSame('none', $rendered);
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('sandboxedCallProvider')]
-    public function testControlSandboxedTemplateStillSeesRowsForValidObjectTypes(string $template, string $injectedKey, string $validKey): void
+    public function testControlSandboxedTemplateStillSeesRowsForValidObjectTypes(string $template, string $validKey): void
     {
         $rendered = $this->renderSandboxed($template, ['folder' => $this->folder($validKey), 'types' => ['folder']]);
 
@@ -127,6 +157,28 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
         $this->assertInstanceOf(\Pimcore\Model\DataObject\Folder::class, $folder, 'fixture folder ' . $path);
 
         return $folder;
+    }
+
+    private function part(string $relativePath): \Pimcore\Model\DataObject\AccessoryPart
+    {
+        $part = \Pimcore\Model\DataObject\AccessoryPart::getByPath('/' . self::PARENT_KEY . '/' . $relativePath, ['force' => true]);
+        $this->assertInstanceOf(\Pimcore\Model\DataObject\AccessoryPart::class, $part, 'fixture part ' . $relativePath);
+
+        return $part;
+    }
+
+    private function createAccessoryPart(string $key, int $parentId, string $type): \Pimcore\Model\DataObject\AccessoryPart
+    {
+        $part = new \Pimcore\Model\DataObject\AccessoryPart();
+        $part->setKey($key);
+        $part->setParentId($parentId);
+        $part->setType($type);
+        $part->setPublished(true);
+        $part->setUserOwner(1);
+        $part->setUserModification(1);
+        $part->save();
+
+        return $part;
     }
 
     private function createFolder(string $key, int $parentId): \Pimcore\Model\DataObject\Folder
@@ -156,6 +208,12 @@ final class ObjectTypesInjectionTest extends \PHPUnit\Framework\TestCase
 
     private function deleteFixture(): void
     {
-        \Pimcore\Model\DataObject\Folder::getByPath('/' . self::PARENT_KEY, ['force' => true])?->delete();
+        $ids = \Pimcore\Db::get()->fetchFirstColumn(
+            'SELECT o_id FROM objects WHERE o_path LIKE ? OR (o_path = ? AND o_key = ?) ORDER BY LENGTH(o_path) DESC',
+            ['/' . self::PARENT_KEY . '/%', '/', self::PARENT_KEY],
+        );
+        foreach ($ids as $id) {
+            \Pimcore\Model\DataObject::getById((int) $id, ['force' => true])?->delete();
+        }
     }
 }

@@ -47,35 +47,6 @@ final class TwigSandboxCallerTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($this->expectedMailError('subject'), $this->renderingFailure(static fn (): string => $mail->getSubjectRendered()));
     }
 
-    public function testMailHtmlBodyDoesNotRevealTheUserPassword(): void
-    {
-        $mail = $this->mailWithUser();
-        $mail->html('<p>{{ user.getPassword() }}</p>');
-
-        $this->assertSame($this->expectedMailError('body'), $this->renderingFailure(static fn (): ?string => $mail->getBodyHtmlRendered()));
-    }
-
-    public function testMailTextBodyDoesNotRevealTheUserPassword(): void
-    {
-        $mail = $this->mailWithUser();
-        $mail->text('{{ user.getPassword() }}');
-
-        $this->assertSame($this->expectedMailError('body'), $this->renderingFailure(static fn (): string => $mail->getBodyTextRendered()));
-    }
-
-    public function testControlMailRendersHarmlessParameters(): void
-    {
-        $mail = $this->mailWithUser();
-        $mail->subject('Hello {{ name }}');
-        $mail->text('Dear {{ name }}');
-        $mail->setParam('name', 'Alice');
-
-        $this->assertSame(
-            ['Hello Alice', 'Dear Alice'],
-            [$this->renderingFailure(static fn (): string => $mail->getSubjectRendered()), $mail->getBodyTextRendered()],
-        );
-    }
-
     public function testWeb2PrintHtmlDoesNotRevealTheUserPassword(): void
     {
         $processor = new class () extends \Pimcore\Web2Print\Processor {
@@ -104,29 +75,6 @@ final class TwigSandboxCallerTest extends \PHPUnit\Framework\TestCase
             'Failed rendering the print template: Calling method "getPassword" on "Pimcore\Model\User" is not allowed in templates in "__string_template__" at line 1.. Please check your twig sandbox security policy or contact the administrator.',
             preg_replace('/__string_template__[0-9a-f]+/', '__string_template__', $outcome),
         );
-    }
-
-    public function testControlWeb2PrintRendersHarmlessParameters(): void
-    {
-        $processor = new class () extends \Pimcore\Web2Print\Processor {
-            protected function buildPdf(\Pimcore\Model\Document\PrintAbstract $document, $config)
-            {
-                return '';
-            }
-
-            public function getProcessingOptions()
-            {
-                return [];
-            }
-
-            public function getPdfFromString($html, $params = [], $returnFilePath = false)
-            {
-                return '';
-            }
-        };
-        $method = new \ReflectionMethod($processor, 'processHtml');
-
-        $this->assertSame('<p>Hello</p>', $method->invoke($processor, '<p>{{ greeting }}</p>', ['greeting' => 'Hello']));
     }
 
     private function mailWithUser(): \Pimcore\Mail

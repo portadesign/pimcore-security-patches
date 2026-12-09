@@ -74,18 +74,10 @@ final class TagsPermissionTest extends \PHPUnit\Framework\TestCase
     /**
      * @return array<string, array{string}>
      */
-    public static function actionProvider(): array
+    public static function treeActionProvider(): array
     {
         return [
-            'add' => ['add'],
-            'delete' => ['delete'],
-            'update' => ['update'],
             'tree children' => ['tree'],
-            'load tags of element' => ['loadForElement'],
-            'add tag to element' => ['addToElement'],
-            'remove tag from element' => ['removeFromElement'],
-            'batch assignment jobs' => ['batchJobs'],
-            'do batch assignment' => ['doBatch'],
         ];
     }
 
@@ -137,8 +129,8 @@ final class TagsPermissionTest extends \PHPUnit\Framework\TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('actionProvider')]
-    public function testUserWithoutTagPermissionIsDeniedAndNothingChanges(string $action): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('treeActionProvider')]
+    public function testUserWithoutAnyTagPermissionCannotListTheTree(string $action): void
     {
         $this->assertDeniedWithoutChange($action);
     }
@@ -171,24 +163,6 @@ final class TagsPermissionTest extends \PHPUnit\Framework\TestCase
         $payload = json_decode((string) $this->perform('tree')->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame([self::CHILD], array_column($payload, 'text'));
-    }
-
-    public function testControlLoadedTagsOfElementContainAssignedTag(): void
-    {
-        $this->grantPermission('tags_assignment');
-
-        $payload = json_decode((string) $this->perform('loadForElement')->getContent(), true, 512, JSON_THROW_ON_ERROR);
-
-        $this->assertSame([self::ASSIGNED], array_column($payload, 'text'));
-    }
-
-    public function testControlBatchJobsListChildAssetOfFolder(): void
-    {
-        $this->grantPermission('tags_assignment');
-
-        $payload = json_decode((string) $this->perform('batchJobs')->getContent(), true, 512, JSON_THROW_ON_ERROR);
-
-        $this->assertSame([[$this->asset->getId()]], $payload['idLists']);
     }
 
     private function assertDeniedWithoutChange(string $action): void

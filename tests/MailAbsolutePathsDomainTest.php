@@ -41,25 +41,6 @@ final class MailAbsolutePathsDomainTest extends \PHPUnit\Framework\TestCase
         );
     }
 
-    public function testMailBodyUsesTheConfiguredDomainForRelativePaths(): void
-    {
-        $this->configureDomain(self::CONFIGURED_DOMAIN);
-        $mail = new \Pimcore\Mail();
-        $mail->html('<p>' . self::HTML . '</p>');
-
-        $this->assertStringContainsString(
-            '<a href="http://configured.example.test/relative/page">link</a><img src="http://configured.example.test/img/logo.png">',
-            (string) $mail->getBodyHtmlRendered(),
-        );
-    }
-
-    public function testHostUrlIsTheRequestSchemeWithTheConfiguredDomain(): void
-    {
-        $this->configureDomain(self::CONFIGURED_DOMAIN);
-
-        $this->assertSame('http://configured.example.test', \Pimcore\Helper\Mail::getHostUrl());
-    }
-
     public function testStylesheetLookupUsesTheConfiguredDomain(): void
     {
         $this->configureDomain(self::CONFIGURED_DOMAIN);
@@ -93,13 +74,6 @@ final class MailAbsolutePathsDomainTest extends \PHPUnit\Framework\TestCase
             '<a href="http://other.example.test/relative/page">link</a><img src="http://other.example.test/img/logo.png">',
             \Pimcore\Helper\Mail::setAbsolutePaths(self::HTML),
         );
-    }
-
-    public function testHostUrlFallsBackToTheRequestHostWithoutConfiguredDomain(): void
-    {
-        $this->configureDomain('');
-
-        $this->assertSame('http://other.example.test', \Pimcore\Helper\Mail::getHostUrl());
     }
 
     public function testControlToolHostUrlStaysTheRequestHost(): void

@@ -1,23 +1,28 @@
-ID: PD-2026-006 (no public advisory, Portadesign hardening)
+ID: PD-2026-006 (no public advisory, Portadesign hardening; 11.5 line: PD-2026-012)
 Package: pimcore/pimcore
 Verified: 10.6.9
-Summary: The note list filter accepts only the notes table columns and quotes the column in the date equality condition, so the filter property can no longer inject SQL.
+Summary: The note list filter (/admin/element/note-list) put the property of a date equality filter between backticks without escaping. A filter that is not a list, an entry that is not an object, or a property that is not one of the notes columns (id, type, cid, ctype, date, user, title, description) now answers 400, and the date equality branch quotes the column with quoteIdentifier(). QueryParams::getFilterCondition() quotes the property in the date branch as the other branches do and throws InvalidArgumentException for an entry that is not an object or a property that is not a string.
 
 diff --git a/bundles/AdminBundle/Controller/Admin/ElementController.php b/bundles/AdminBundle/Controller/Admin/ElementController.php
 --- a/bundles/AdminBundle/Controller/Admin/ElementController.php
 +++ b/bundles/AdminBundle/Controller/Admin/ElementController.php
-@@ -221,6 +221,10 @@
+@@ -220,7 +220,15 @@ class ElementController extends AdminAbstractController
+             $propertyKey = 'property';
              $comparisonKey = 'operator';
  
++            if (!is_array($filters)) {
++                throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid note filter');
++            }
++
              foreach ($filters as $filter) {
-+                if (!is_string($filter[$propertyKey] ?? null) || !in_array($filter[$propertyKey], ['id', 'type', 'cid', 'ctype', 'date', 'user', 'title', 'description'], true)) {
-+                    continue;
++                if (!is_array($filter) || !is_string($filter[$propertyKey] ?? null) || !in_array($filter[$propertyKey], ['id', 'type', 'cid', 'ctype', 'date', 'user', 'title', 'description'], true)) {
++                    throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Invalid note filter property');
 +                }
 +
                  $operator = '=';
  
                  if ($filter['type'] == 'string') {
-@@ -259,7 +263,7 @@
+@@ -259,7 +267,7 @@ class ElementController extends AdminAbstractController
                  } else {
                      if ($filter['type'] == 'date' && $filter[$comparisonKey] == 'eq') {
                          $maxTime = $value + (86400 - 1); //specifies the top point of the range used in the condition
@@ -26,3 +31,34 @@ diff --git a/bundles/AdminBundle/Controller/Admin/ElementController.php b/bundle
                          $conditions[] = $dateCondition;
                      } else {
                          $conditions[] = $db->quoteIdentifier($filter[$propertyKey]).' '.$operator.' '.$db->quote($value);
+diff --git a/bundles/AdminBundle/Helper/QueryParams.php b/bundles/AdminBundle/Helper/QueryParams.php
+--- a/bundles/AdminBundle/Helper/QueryParams.php
++++ b/bundles/AdminBundle/Helper/QueryParams.php
+@@ -93,6 +93,10 @@ class QueryParams
+         $filters = json_decode($filterString);
+         $db = \Pimcore\Db::get();
+         foreach ($filters as $f) {
++            if (!is_object($f) || !is_string($f->property ?? null)) {
++                throw new \InvalidArgumentException('Invalid filter property');
++            }
++
+             if ($f->type == 'string') {
+                 if (in_array($f->property, $matchExact)) {
+                     $conditions[$f->property][] = ' ' . $db->quoteIdentifier($f->property) . ' = ' . $db->quote($f->value) . ' ';
+@@ -118,12 +122,12 @@ class QueryParams
+                 $date = Carbon::createFromTimestamp($f->value)->setTime(0, 0, 0);
+ 
+                 if ($f->operator == 'eq') {
+-                    $conditions[$f->property][] = ' ' . $f->property . ' >= ' . $db->quote($date->getTimestamp());
+-                    $conditions[$f->property][] = ' ' . $f->property . ' <= ' . $db->quote($date->addDay()->subSecond()->getTimestamp());
++                    $conditions[$f->property][] = ' ' . $db->quoteIdentifier($f->property) . ' >= ' . $db->quote($date->getTimestamp());
++                    $conditions[$f->property][] = ' ' . $db->quoteIdentifier($f->property) . ' <= ' . $db->quote($date->addDay()->subSecond()->getTimestamp());
+                 } elseif ($f->operator == 'lt') {
+-                    $conditions[$f->property][] = ' ' . $f->property . ' < ' . $db->quote($date->getTimestamp());
++                    $conditions[$f->property][] = ' ' . $db->quoteIdentifier($f->property) . ' < ' . $db->quote($date->getTimestamp());
+                 } elseif ($f->operator == 'gt') {
+-                    $conditions[$f->property][] = ' ' . $f->property . ' > ' . $db->quote($date->addDay()->subSecond()->getTimestamp());
++                    $conditions[$f->property][] = ' ' . $db->quoteIdentifier($f->property) . ' > ' . $db->quote($date->addDay()->subSecond()->getTimestamp());
+                 }
+             } else {
+                 throw new \Exception('Filer of type ' . $f->type . ' not jet supported.');

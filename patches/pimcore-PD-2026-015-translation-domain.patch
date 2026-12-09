@@ -1,0 +1,150 @@
+ID: PD-2026-015 (no public advisory, Portadesign hardening; 11.5 line: PD-2026-009)
+Package: pimcore/pimcore
+Verified: 10.6.9
+Summary: The translation domain names the table translations_<domain> and went unquoted into SQL. Translation::setDomain() throws Pimcore\Model\Exception\NotFoundException for a domain that does not match /^[a-zA-Z0-9_]{1,51}$/D (an empty domain still falls back to messages; no database query; domains created from code by saving a translation keep working), so Translation::getByKey(), the listing and every caller that passes a request domain can no longer inject SQL. Translation::isAValidDomain() returns false for such a domain before any query and quotes the table name. The admin TranslationController answers 400 for a domain that is not messages, admin or an existing translations_* table (import, export, translations, cleanup, merge-item), so the admin can no longer create translation tables. cleanup and merge-item (any backend user could overwrite any translation) require translations (admin_translations for the admin domain); merge-item rejects data that is not a list of key/lg/current strings with 400 and a language outside the user's editable website languages (the admin languages for the admin domain) with 403, before anything is written.
+
+diff --git a/bundles/AdminBundle/Controller/Admin/TranslationController.php b/bundles/AdminBundle/Controller/Admin/TranslationController.php
+--- a/bundles/AdminBundle/Controller/Admin/TranslationController.php
++++ b/bundles/AdminBundle/Controller/Admin/TranslationController.php
+@@ -62,7 +62,7 @@ class TranslationController extends AdminAbstractController
+      */
+     public function importAction(Request $request, LocaleServiceInterface $localeService)
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+         $admin = $domain == Translation::DOMAIN_ADMIN;
+ 
+         $dialect = $request->get('csvSettings', null);
+@@ -166,7 +166,7 @@ class TranslationController extends AdminAbstractController
+      */
+     public function exportAction(Request $request)
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+         $admin = $domain == Translation::DOMAIN_ADMIN;
+ 
+         $this->checkPermission(($admin ? 'admin_' : '') . 'translations');
+@@ -348,7 +348,7 @@ class TranslationController extends AdminAbstractController
+      */
+     public function translationsAction(Request $request, TranslatorInterface $translator)
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
+         $admin = $domain === Translation::DOMAIN_ADMIN;
+ 
+         $this->checkPermission(($admin ? 'admin_' : '') . 'translations');
+@@ -712,7 +712,9 @@ class TranslationController extends AdminAbstractController
+      */
+     public function cleanupAction(Request $request)
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
++        $this->checkPermission(($domain === Translation::DOMAIN_ADMIN ? 'admin_' : '') . 'translations');
++
+         $list = new Translation\Listing();
+         $list->setDomain($domain);
+         $list->cleanup();
+@@ -1258,9 +1260,27 @@ class TranslationController extends AdminAbstractController
+      */
+     public function mergeItemAction(Request $request)
+     {
+-        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        $domain = $this->getRequestedDomain($request);
++        $admin = $domain === Translation::DOMAIN_ADMIN;
+ 
+-        $dataList = json_decode($request->get('data'), true);
++        $this->checkPermission(($admin ? 'admin_' : '') . 'translations');
++
++        $allowedLanguages = $admin ? Tool\Admin::getLanguages() : $this->getAdminUser()->getAllowedLanguagesForEditingWebsiteTranslations();
++
++        $dataList = json_decode((string) $request->get('data'), true);
++        if (!is_array($dataList)) {
++            throw new BadRequestHttpException('Invalid translation data');
++        }
++
++        foreach ($dataList as $data) {
++            if (!is_array($data) || !is_string($data['key'] ?? null) || !is_string($data['lg'] ?? null) || !is_string($data['current'] ?? null)) {
++                throw new BadRequestHttpException('Invalid translation data');
++            }
++
++            if (!in_array($data['lg'], $allowedLanguages ?? [], true)) {
++                throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Language not allowed for editing translations');
++            }
++        }
+ 
+         foreach ($dataList as $data) {
+             $t = Translation::getByKey($data['key'], $domain, true);
+@@ -1315,4 +1335,26 @@ class TranslationController extends AdminAbstractController
+ 
+         return $this->adminJson(['domains' => $domains]);
+     }
++
++    private function getRequestedDomain(Request $request): string
++    {
++        $domain = $request->get('domain', Translation::DOMAIN_DEFAULT);
++        if ($domain === '' || $domain === null) {
++            $domain = Translation::DOMAIN_DEFAULT;
++        }
++
++        if (!is_string($domain)) {
++            throw new BadRequestHttpException('Invalid translation domain');
++        }
++
++        if ($domain === Translation::DOMAIN_DEFAULT || $domain === Translation::DOMAIN_ADMIN) {
++            return $domain;
++        }
++
++        if (!in_array($domain, (new Translation())->getDao()->getAvailableDomains(), true)) {
++            throw new BadRequestHttpException('Invalid translation domain');
++        }
++
++        return $domain;
++    }
+ }
+diff --git a/models/Translation.php b/models/Translation.php
+--- a/models/Translation.php
++++ b/models/Translation.php
+@@ -39,6 +39,11 @@ final class Translation extends AbstractModel
+ 
+     const DOMAIN_ADMIN = 'admin';
+ 
++    /**
++     * @internal
++     */
++    public const DOMAIN_PATTERN = '/^[a-zA-Z0-9_]{1,51}$/D';
++
+     /**
+      * @var string|null
+      */
+@@ -212,7 +217,13 @@ final class Translation extends AbstractModel
+      */
+     public function setDomain(string $domain): void
+     {
+-        $this->domain = !empty($domain) ? $domain : self::DOMAIN_DEFAULT;
++        $domain = !empty($domain) ? $domain : self::DOMAIN_DEFAULT;
++
++        if (!preg_match(self::DOMAIN_PATTERN, $domain)) {
++            throw new \Pimcore\Model\Exception\NotFoundException(sprintf('Invalid translation domain %s', $domain));
++        }
++
++        $this->domain = $domain;
+     }
+ 
+     /**
+diff --git a/models/Translation/Dao.php b/models/Translation/Dao.php
+--- a/models/Translation/Dao.php
++++ b/models/Translation/Dao.php
+@@ -170,8 +170,12 @@ class Dao extends Model\Dao\AbstractDao
+      */
+     public function isAValidDomain(string $domain): bool
+     {
++        if (!preg_match(Model\Translation::DOMAIN_PATTERN, $domain)) {
++            return false;
++        }
++
+         try {
+-            $this->db->fetchOne(sprintf('SELECT * FROM translations_%s LIMIT 1;', $domain));
++            $this->db->fetchOne('SELECT * FROM ' . $this->db->quoteIdentifier(self::TABLE_PREFIX . $domain) . ' LIMIT 1;');
+ 
+             return true;
+         } catch (\Exception $e) {

@@ -9,14 +9,21 @@ final class CustomReportsSqlFragmentTest extends \PHPUnit\Framework\TestCase
 {
     use \Portadesign\PimcoreSecurityPatches\Tests\Support\ReportScratchTable;
 
+    private string $originalSqlMode = '';
+
     protected function setUp(): void
     {
+        $this->originalSqlMode = (string) \Pimcore\Db::get()->fetchOne('SELECT @@SESSION.sql_mode');
         $this->createReportScratchTable();
     }
 
     protected function tearDown(): void
     {
-        $this->dropReportScratchTable();
+        try {
+            $this->dropReportScratchTable();
+        } finally {
+            \Pimcore\Db::get()->executeStatement('SET SESSION sql_mode = ?', [$this->originalSqlMode]);
+        }
     }
 
     /**
@@ -44,6 +51,9 @@ final class CustomReportsSqlFragmentTest extends \PHPUnit\Framework\TestCase
             'leading alter in sql' => ['sql', 'ALTER TABLE pd_sec_report_scratch ADD x INT'],
             'leading create in sql' => ['sql', 'CREATE TABLE pd_sec_report_created (a INT)'],
             'leading truncate in sql' => ['sql', 'TRUNCATE pd_sec_report_scratch'],
+            'leading insert set in sql' => ['sql', 'INSERT pd_sec_report_scratch SET id = 9'],
+            'leading replace set in sql' => ['sql', 'REPLACE pd_sec_report_scratch SET id = 9'],
+            'leading rename in sql' => ['sql', 'RENAME TABLE pd_sec_report_scratch TO pd_sec_report_renamed'],
             'leading drop in where' => ['where', 'DROP TABLE pd_sec_report_scratch'],
             'backslash before quote hides stacked insert in where' => ['where', "'\\' ; INSERT INTO pd_sec_report_scratch VALUES (9, 1, 1, 1) -- '"],
             'backslash before quote hides stacked statement in sql' => ['sql', "'\\' ; DROP TABLE pd_sec_report_scratch -- '"],
@@ -71,15 +81,83 @@ final class CustomReportsSqlFragmentTest extends \PHPUnit\Framework\TestCase
         $adapter->getData([], null, null, 0, 10);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('unsafeFragmentProvider')]
-    public function testGetColumnsRejectsUnsafeFragment(string $key, string $fragment): void
+    public function testGetColumnsRejectsUnsafeFragment(): void
     {
-        $config = $this->reportConfig([$key => $fragment]);
+        $config = $this->reportConfig(['sql' => 'id; SELECT 1']);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/^Unsafe "' . $key . '" SQL fragment: /');
+        $this->expectExceptionMessage('Unsafe "sql" SQL fragment: token ;');
 
         $this->reportAdapter($config)->getColumns($config);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function quoteAwareUnsafeProvider(): array
+    {
+        return [
+            'backtick quoted load_file' => ['', ['where' => "`load_file`('/etc/hostname') IS NOT NULL"]],
+            'backtick quoted upper case load_file with space' => ['', ['where' => "`LOAD_FILE` ('/etc/hostname') IS NOT NULL"]],
+            'backtick quoted load_file in sql' => ['', ['sql' => "id, `load_file`('/etc/hostname') AS probe"]],
+            'double quoted load_file in ansi mode' => ['ANSI_QUOTES', ['where' => "\"load_file\"('/etc/hostname') IS NOT NULL"]],
+            'quote left open by a backslash pair without backslash escapes' => ['NO_BACKSLASH_ESCAPES', ['where' => "note = '\\''"]],
+            'quote parity leaking into the next fragment without backslash escapes' => ['NO_BACKSLASH_ESCAPES', ['where' => "note = '\\''", 'groupby' => "id, ' OR 1=1 OR '"]],
+            'double quote left open in ansi mode' => ['ANSI_QUOTES', ['where' => "note = \"\\\"\""]],
+            'single quote left open in ansi mode' => ['ANSI_QUOTES', ['where' => "note = 'abc"]],
+            'single quote left open in default mode' => ['', ['where' => "note = 'abc"]],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('quoteAwareUnsafeProvider')]
+    public function testGetDataRejectsFragmentThatIsUnsafeInTheActiveSqlMode(string $mode, array $overrides): void
+    {
+        $this->useSqlMode($mode);
+        $adapter = $this->reportAdapter($this->reportConfig($overrides));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^Unsafe "(?:sql|from|where|groupby)" SQL fragment: /');
+
+        $adapter->getData([], null, null, 0, 10);
+    }
+
+    /**
+     * @return array<string, array{string, string, list<int>}>
+     */
+    public static function quotedLiteralProvider(): array
+    {
+        return [
+            'default mode' => ['', "note = 'semi;colon' OR note = \"dash -- x\" OR note = 'hash # y' OR note = 'c /* x */' OR note = 'it''s'", [1, 2, 3, 4]],
+            'no backslash escapes' => ['NO_BACKSLASH_ESCAPES', "note = 'semi;colon' OR note = 'dash -- x' OR note = 'hash # y' OR note = 'c /* x */' OR note = 'it''s'", [1, 2, 3, 4]],
+            'ansi quotes' => ['ANSI_QUOTES', "\"note\" = 'semi;colon' OR note = 'dash -- x' OR note = 'hash # y' OR note = 'c /* x */' OR note = 'it''s'", [1, 2, 3, 4]],
+            'doubled quote without backslash escapes' => ['NO_BACKSLASH_ESCAPES', "note = 'it''s' OR id = 5", [5]],
+        ];
+    }
+
+    /**
+     * @param list<int> $expectedIds
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('quotedLiteralProvider')]
+    public function testQuotedTokensStayAllowedInEverySqlMode(string $mode, string $where, array $expectedIds): void
+    {
+        $this->useSqlMode($mode);
+        $adapter = $this->reportAdapter($this->reportConfig(['where' => $where]));
+
+        $result = $adapter->getData([], 'id', 'ASC', 0, 10);
+
+        $this->assertSame($expectedIds, array_map('intval', array_column($result['data'], 'id')));
+    }
+
+    private function useSqlMode(string $mode): void
+    {
+        if ('' === $mode) {
+            return;
+        }
+
+        \Pimcore\Db::get()->executeStatement('SET SESSION sql_mode = ?', [trim($this->originalSqlMode . ',' . $mode, ',')]);
     }
 
     public function testNonStringFragmentIsRejected(): void
@@ -91,15 +169,6 @@ final class CustomReportsSqlFragmentTest extends \PHPUnit\Framework\TestCase
         $adapter->getData([], null, null, 0, 10);
     }
 
-    public function testLimitArgumentIsCastToIntegerRatherThanInterpolated(): void
-    {
-        $adapter = $this->reportAdapter($this->reportConfig(['sql' => 'id']));
-
-        $result = $adapter->getData([], null, null, '0', '1 INTO @pd_sec_limit_marker');
-
-        $this->assertCount(1, $result['data']);
-    }
-
     #[\PHPUnit\Framework\Attributes\Group('CVE-2026-44739')]
     public function testAdvisoryStackedUpdatePayloadLeavesDataUntouched(): void
     {
@@ -108,32 +177,23 @@ final class CustomReportsSqlFragmentTest extends \PHPUnit\Framework\TestCase
 
         try {
             $this->reportAdapter($config)->getColumns($config);
-        } catch (\Throwable) {
+            $this->fail('The stacked statement was not rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringStartsWith('Unsafe "where" SQL fragment: ', $exception->getMessage());
         }
 
         $this->assertSame(['original', 'original', 'original', 'original', 'original'], $this->storedSecrets());
     }
 
-    public function testQuotedTokensAreNotTreatedAsUnsafe(): void
-    {
-        $where = "note = 'semi;colon' OR note = \"dash -- x\" OR note = 'hash # y' OR note = 'c /* x */'";
-        $adapter = $this->reportAdapter($this->reportConfig(['where' => $where]));
-
-        $result = $adapter->getData([], 'id', 'ASC', 0, 10);
-
-        $this->assertSame([1, 2, 3, 4], array_map('intval', array_column($result['data'], 'id')));
-        $this->assertSame(4, (int) $result['total']);
-    }
-
     public function testEscapedAndDoubledQuotesInsideStringLiteralsAreNotTreatedAsUnsafe(): void
     {
-        $where = "note = 'it\\'s' OR note = 'it''s' OR note = \"say \\\"hi\\\"\"";
+        $where = "note = 'it\\'s' OR note = 'it''s' OR note = \"say \\\"hi\\\"\" OR id = 5";
         $adapter = $this->reportAdapter($this->reportConfig(['where' => $where]));
 
         $result = $adapter->getData([], 'id', 'ASC', 0, 10);
 
-        $this->assertSame([], $result['data']);
-        $this->assertSame(0, (int) $result['total']);
+        $this->assertSame([5], array_map('intval', array_column($result['data'], 'id')));
+        $this->assertSame(1, (int) $result['total']);
     }
 
     public function testKeywordSubstringsInIdentifiersAndFunctionsAreNotTreatedAsUnsafe(): void
@@ -164,6 +224,15 @@ final class CustomReportsSqlFragmentTest extends \PHPUnit\Framework\TestCase
 
         $this->assertSame([['patched' => 'xxain', 'id' => 5]], $this->normalizeRows($result['data']));
         $this->assertSame(1, (int) $result['total']);
+    }
+
+    public function testLimitArgumentIsCastToIntegerRatherThanInterpolated(): void
+    {
+        $adapter = $this->reportAdapter($this->reportConfig(['sql' => 'id']));
+
+        $result = $adapter->getData([], null, null, '0', '1 INTO @pd_sec_limit_marker');
+
+        $this->assertCount(1, $result['data']);
     }
 
     public function testConfiguredHostReportStillRuns(): void
