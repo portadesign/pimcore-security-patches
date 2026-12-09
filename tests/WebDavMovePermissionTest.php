@@ -482,6 +482,170 @@ final class WebDavMovePermissionTest extends \PHPUnit\Framework\TestCase
         $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/source.txt'));
     }
 
+    public function testFolderMovedOntoOwnDeleteLoggedFilePathIsRenamedAndTheSubtreeSurvives(): void
+    {
+        $this->deleteGhostAsUser();
+        [$child] = $this->createProtectedChildren(withLocked: false);
+
+        $status = $this->move('/' . self::FOLDER . '/sub', '/' . self::FOLDER . '/ghost.txt');
+
+        $this->assertSame(201, $status);
+        $renamed = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/ghost.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset\Folder::class, $renamed);
+        $this->assertSame($this->subfolder->getId(), $renamed->getId());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/sub'));
+        $this->assertSame('/' . self::FOLDER . '/ghost.txt/child.txt', \Pimcore\Model\Asset::getById($child->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    public function testFolderHoldingALockedChildMovedOntoOwnDeleteLoggedFilePathIsRefusedAndTheSubtreeSurvives(): void
+    {
+        $this->deleteGhostAsUser();
+        [$child, $locked] = $this->createProtectedChildren();
+
+        $status = $this->move('/' . self::FOLDER . '/sub', '/' . self::FOLDER . '/ghost.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertSame('/' . self::FOLDER . '/sub', \Pimcore\Model\Asset::getById($this->subfolder->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/sub/child.txt', \Pimcore\Model\Asset::getById($child->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/sub/locked.txt', \Pimcore\Model\Asset::getById($locked->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/ghost.txt'));
+    }
+
+    public function testFolderMovedOntoOwnDeleteLoggedFilePathWithoutRenameRightIsForbiddenAndTheSubtreeSurvives(): void
+    {
+        $this->deleteGhostAsUser();
+        [$child] = $this->createProtectedChildren(withLocked: false);
+        $this->grant([
+            $this->assetWorkspace($this->folder, ['view' => true, 'list' => true, 'create' => true, 'publish' => true, 'delete' => true, 'settings' => true]),
+            $this->assetWorkspace($child, ['view' => true, 'list' => true]),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/sub', '/' . self::FOLDER . '/ghost.txt');
+
+        $this->assertSame(403, $status);
+        $this->assertSame('/' . self::FOLDER . '/sub', \Pimcore\Model\Asset::getById($this->subfolder->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/sub/child.txt', \Pimcore\Model\Asset::getById($child->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertNull(\Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/ghost.txt'));
+    }
+
+    public function testFileMovedOntoPathLoggedAsAFolderIsRenamedAndNotRestored(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $logged = $this->createAssetFolder(parentId: $this->folder->getId(), filename: 'logged');
+        $this->writeDeleteLogEntry('/' . self::FOLDER . '/logged.txt', $logged, $this->user->getId());
+
+        $status = $this->move('/' . self::FOLDER . '/source.txt', '/' . self::FOLDER . '/logged.txt');
+
+        $this->assertSame(201, $status);
+        $renamed = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/logged.txt');
+        $this->assertInstanceOf(\Pimcore\Model\Asset::class, $renamed);
+        $this->assertSame($this->source->getId(), $renamed->getId());
+        $this->assertSame(self::SOURCE_DATA, $renamed->getData());
+        $this->assertInstanceOf(\Pimcore\Model\Asset\Folder::class, \Pimcore\Model\Asset::getById($logged->getId(), ['force' => true]));
+        $this->assertSame('/' . self::FOLDER . '/logged', \Pimcore\Model\Asset::getById($logged->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    public function testFolderMovedOntoPathLoggedAsAFolderIsRenamedAndTheSubtreeSurvives(): void
+    {
+        [$child] = $this->createProtectedChildren(withLocked: false);
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $logged = $this->createAssetFolder(parentId: $this->folder->getId(), filename: 'logged');
+        $this->writeDeleteLogEntry('/' . self::FOLDER . '/renamed', $logged, $this->user->getId());
+
+        $status = $this->move('/' . self::FOLDER . '/sub', '/' . self::FOLDER . '/renamed');
+
+        $this->assertSame(201, $status);
+        $renamed = \Pimcore\Model\Asset::getByPath('/' . self::FOLDER . '/renamed');
+        $this->assertInstanceOf(\Pimcore\Model\Asset\Folder::class, $renamed);
+        $this->assertSame($this->subfolder->getId(), $renamed->getId());
+        $this->assertSame('/' . self::FOLDER . '/renamed/child.txt', \Pimcore\Model\Asset::getById($child->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/logged', \Pimcore\Model\Asset::getById($logged->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    public function testControlFolderMovedOntoAnEmptySiblingFolderReplacesIt(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $other = $this->createAssetFolder(parentId: $this->folder->getId(), filename: 'other');
+        $child = $this->createSubfolderAsset('child.txt', 'pd-sec-webdav-child-data');
+
+        $status = $this->move('/' . self::FOLDER . '/sub', '/' . self::FOLDER . '/other');
+
+        $this->assertSame(204, $status);
+        $this->assertAssetGone($other->getId());
+        $this->assertSame('/' . self::FOLDER . '/other', \Pimcore\Model\Asset::getById($this->subfolder->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/other/child.txt', \Pimcore\Model\Asset::getById($child->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    public function testControlFolderMovedAcrossFoldersOverwritesASameNamedFolder(): void
+    {
+        $this->grantWorkspace(self::ALL_RIGHTS);
+        $nested = $this->createAssetFolder(parentId: $this->subfolder->getId(), filename: 'inner');
+        $occupant = $this->createAssetFolder(parentId: $this->folder->getId(), filename: 'inner');
+        $occupantChild = \Pimcore\Model\Asset::create($occupant->getId(), ['filename' => 'old.txt', 'data' => 'pd-sec-webdav-old-data']);
+        $child = \Pimcore\Model\Asset::create($nested->getId(), ['filename' => 'child.txt', 'data' => 'pd-sec-webdav-child-data']);
+
+        $status = $this->move('/' . self::FOLDER . '/sub/inner', '/' . self::FOLDER . '/inner');
+
+        $this->assertSame(204, $status);
+        $this->assertAssetGone($occupant->getId());
+        $this->assertAssetGone($occupantChild->getId());
+        $this->assertSame('/' . self::FOLDER . '/inner', \Pimcore\Model\Asset::getById($nested->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/inner/child.txt', \Pimcore\Model\Asset::getById($child->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    public function testFolderMovedAcrossFoldersOntoAFolderWithAProtectedChildIsRefusedAndBothSurvive(): void
+    {
+        $nested = $this->createAssetFolder(parentId: $this->subfolder->getId(), filename: 'inner');
+        $occupant = $this->createAssetFolder(parentId: $this->folder->getId(), filename: 'inner');
+        $protected = \Pimcore\Model\Asset::create($occupant->getId(), ['filename' => 'old.txt', 'data' => 'pd-sec-webdav-old-data']);
+        $this->grant([
+            $this->assetWorkspace($this->folder, self::ALL_RIGHTS),
+            $this->assetWorkspace($protected, [...self::ALL_RIGHTS, 'delete' => false]),
+        ]);
+
+        $status = $this->move('/' . self::FOLDER . '/sub/inner', '/' . self::FOLDER . '/inner');
+
+        $this->assertSame(403, $status);
+        $this->assertSame('/' . self::FOLDER . '/sub/inner', \Pimcore\Model\Asset::getById($nested->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/inner', \Pimcore\Model\Asset::getById($occupant->getId(), ['force' => true])?->getRealFullPath());
+        $this->assertSame('/' . self::FOLDER . '/inner/old.txt', \Pimcore\Model\Asset::getById($protected->getId(), ['force' => true])?->getRealFullPath());
+    }
+
+    private function createSubfolderAsset(string $filename, string $data): \Pimcore\Model\Asset
+    {
+        return \Pimcore\Model\Asset::create($this->subfolder->getId(), ['filename' => $filename, 'data' => $data]);
+    }
+
+    /**
+     * @return array{\Pimcore\Model\Asset, \Pimcore\Model\Asset}
+     */
+    private function createProtectedChildren(bool $withLocked = true): array
+    {
+        $child = $this->createSubfolderAsset('child.txt', 'pd-sec-webdav-child-data');
+        $locked = $child;
+        if ($withLocked) {
+            $locked = $this->createSubfolderAsset('locked.txt', 'pd-sec-webdav-locked-data');
+            $locked->setLocked('self');
+            $locked->save();
+        }
+        $this->grant([
+            $this->assetWorkspace($this->folder, self::ALL_RIGHTS),
+            $this->assetWorkspace($child, ['view' => true, 'list' => true, 'rename' => true, 'settings' => true]),
+        ]);
+
+        return [$child, $locked];
+    }
+
+    private function writeDeleteLogEntry(string $path, \Pimcore\Model\Asset $asset, int $userId): void
+    {
+        $reloaded = \Pimcore\Model\Asset::getById($asset->getId(), ['force' => true]);
+        $reloaded->setInDumpState(true);
+        $log = \Pimcore\Model\Asset\WebDAV\Service::getDeleteLog();
+        $log[$path] = ['id' => $reloaded->getId(), 'timestamp' => time(), 'userId' => $userId, 'data' => \Pimcore\Tool\Serialize::serialize($reloaded)];
+        $reloaded->setInDumpState(false);
+        \Pimcore\Model\Asset\WebDAV\Service::saveDeleteLog($log);
+    }
+
     public function testUserWithoutRenameCannotRenameWithinFolder(): void
     {
         $this->grantWorkspace(['view' => true, 'list' => true, 'create' => true, 'publish' => true, 'delete' => true]);

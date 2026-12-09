@@ -101,6 +101,29 @@ final class ClassificationstoreGridSortTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function quotedJoinValueProvider(): array
+    {
+        return [
+            'language with a quote' => [['language' => "de'"], "cskey_store_3_4.language = 'de\\''"],
+            'secondary value with a quote' => [['language' => 'default', 'secondaryValue' => "x' OR 1=1 -- "], "cskey_store_3_4.value2 = 'x\\' OR 1=1 -- ')"],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $override
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('quotedJoinValueProvider')]
+    public function testJoinValuesAreQuoted(array $override, string $expected): void
+    {
+        $list = $this->newListing();
+        $this->service->addGridFeatureJoins($list, [['fieldname' => 'store', 'groupId' => 3, 'keyId' => 4] + $override], $this->class, []);
+
+        $this->assertStringContainsString($expected, $list->getQueryBuilder()->getSQL());
+    }
+
     public function testControlValidSortPropertyBuildsExpectedJoin(): void
     {
         $list = $this->service->prepareListingForGrid($this->gridParams('~classificationstore~store~3-4'), 'en', $this->admin());

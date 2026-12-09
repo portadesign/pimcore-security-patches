@@ -78,7 +78,7 @@
                 {
                     "description": "CVE-2026-55416: SQL injection in Custom Reports SQL fragments",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.2/patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
-                    "sha256": "42a1b90edb7ed0c720a5454cb802d5249876ac617374c88b14737d4e99a92eac"
+                    "sha256": "0def50880c4f641fbf9827badb683681c3bf1a4dd82f6998de8eaf06a5e800bc"
                 },
                 {
                     "description": "CVE-2026-55220, CVE-2026-45162: restrict unserialize allowed classes",
@@ -98,7 +98,7 @@
                 {
                     "description": "CVE-2026-45260: WebDAV MOVE missing authorization, admin UI move rules, locked assets, delete log bound to the user",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.2/patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch",
-                    "sha256": "b37a95fe626840e7fd4b21e26c6e6c881268d4ed2a774c6a24a3c4489eab27d5"
+                    "sha256": "372dfaf8582b7fb822dbbe14e3be7f794526887c62cf6c51c2901bb504e37de0"
                 },
                 {
                     "description": "CVE-2026-45703: WordExport authorization bypass, view and lView permission on exported elements, export files bound to the user",
@@ -113,7 +113,7 @@
                 {
                     "description": "PD-2026-014 (no CVE): WebDAV folder delete checks every descendant, hidden children are not found, locked folders are not renamed",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.2/patches/pimcore-PD-2026-014-webdav-hardening.patch",
-                    "sha256": "9b1938d721fe310e814f4f4b2ccc49b1837a94ad67859583a6f135789641297e"
+                    "sha256": "a528f2c0ec2c12b4fe63d0f502df27e831cd405691f18be86b9a8a65980c2fca"
                 },
                 {
                     "description": "CVE-2026-45162: unserialize without allowed_classes in the WebDAV delete log, Table, Block, editables and other model readers; HMAC-signed session elements",

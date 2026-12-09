@@ -59,7 +59,7 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-44739-custom-reports-sql.patch, patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
             "reason": "CVE-2026-44739 fixed by portadesign/pimcore-security-patches",
-            "notes": "The 55416 fragment scanner rejects UNION, the system schemas information_schema, mysql, performance_schema and sys, and error, time, lock and file functions; column-config returns a generic message for database errors. FROM any table and scalar subqueries remain by design (reading data is the feature of reports_config). Residual: with kernel debug enabled the admin exception listener returns database error text of the data, chart, drill-down and CSV export (createCsvAction) endpoints; information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed, system variables (@@) are rejected."
+            "notes": "The 55416 fragment scanner rejects UNION, the system schemas information_schema, mysql, performance_schema and sys, and error, time, lock and file functions; column-config returns a generic message for database errors. FROM any table and scalar subqueries remain by design (reading data is the feature of reports_config). Residual: with kernel debug enabled the admin exception listener returns database error text of the data, chart, drill-down and CSV export (createCsvAction) endpoints; information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed, system variables (@@) are rejected; functions outside the 55416 deny list (operator-installed UDFs) stay callable and tables of other databases the DB user can read stay readable."
         },
         {
             "cve": "CVE-2026-55416",
@@ -68,7 +68,7 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
             "reason": "CVE-2026-55416 fixed by portadesign/pimcore-security-patches",
-            "notes": "FROM any table and scalar subqueries remain by design. Residual: information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed; system variables (@@) are rejected. A quote inside a literal must be written as '' in every sql_mode."
+            "notes": "Also refused: NEXT VALUE FOR / PREVIOUS VALUE FOR and functions that write server or session state, read files, binary logs or keys, or run operating system commands (SETVAL, NEXTVAL, LASTVAL, LAST_INSERT_ID, keyring, version token, audit log filter, AUDIT_API_MESSAGE_EMIT_UDF, firewall, group replication, failover, masking dictionary and rewriter functions, keyring rotation, InnoDB redo log archiving and consumer, page tracking, option tracker, Percona binlog utilities, DES_ENCRYPT/DES_DECRYPT, CONNECT JSON and BSON file functions incl. JSON_ARRAY_ADD/JSON_OBJECT_ADD and their BSON variants, MLE session state, sys_exec, sys_eval, sys_get, sys_set, sys_bineval; 134 names), identifiers and every string literal starting with jfile_/bfile_ after the leading bytes 0x00-0x20 and 0x7f the server strips from a name, the literal decoded byte by byte (invalid UTF-8 does not skip the test), also after a leading number, in each segment of a doubled-quote literal and as a user variable name (CONNECT reads the file named by an argument named jfile_...; values such as a = 'jfile_x' are refused too). FROM any table and scalar subqueries remain by design. Residual: the function list is a deny list covering the built-ins and the vendor-shipped plugin, component and UDF libraries it names (a function the operator installs beyond those stays callable; read-only getters stay allowed); information functions without server secrets (VERSION(), CURRENT_USER(), USER(), DATABASE()) and user variables stay allowed; tables of other databases the DB user can read stay readable (remedy: a DB user limited to the Pimcore schema); system variables (@@) are rejected. A quote inside a literal must be written as '' in every sql_mode."
         },
         {
             "cve": "CVE-2026-55220",
@@ -182,7 +182,7 @@
             "status": "hardening",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-PD-2026-014-webdav-hardening.patch",
-            "reason": "PD-2026-014: no public advisory; WebDAV folder delete refused unless every descendant may be deleted and none is locked, children the user cannot list are not found, locked folders are not renamed; residual: a write onto a hidden taken path answers 409, PROPFIND shows size and date of listable assets, LOCK does not check write rights; Portadesign hardening, not listed in the VEX"
+            "reason": "PD-2026-014: no public advisory; WebDAV folder delete refused unless every descendant may be deleted and none is locked, children the user cannot list are not found, PUT/MKCOL/LOCK on a path taken by an asset the user cannot list answers 409 instead of a 500, locked folders are not renamed; residual: a write onto a hidden taken path answers 409, PROPFIND shows size and date of listable assets, LOCK does not check write rights; Portadesign hardening, not listed in the VEX"
         },
         {
             "cve": "PD-2026-009",
@@ -241,7 +241,7 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch",
             "reason": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches",
-            "notes": "MOVE follows the admin UI rules: rename for a rename, settings and create on the new parent for a move, locked assets refused, overwrite needs delete on source and delete and publish on the destination. The WebDAV delete log is bound to the deleting user. Depends on the CVE-2026-45162 patch for the restorable asset class allowlist."
+            "notes": "MOVE follows the admin UI rules: rename for a rename, settings and create on the new parent for a move, locked assets refused, overwrite needs delete on source and delete and publish on the destination. The WebDAV delete log is bound to the deleting user; only that user's MOVE of a file restores a logged file, folders are never restored, so a folder MOVE never deletes a subtree. Depends on the CVE-2026-45162 patch for the restorable asset class allowlist."
         },
         {
             "cve": "CVE-2026-45704",

@@ -94,10 +94,39 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
     ];
 
     private const DENIED_FUNCTIONS = [
-        'UPDATEXML', 'NAME_CONST', 'GTID_SUBSET', 'GTID_SUBTRACT', 'ST_LATFROMGEOHASH',
-        'ST_LONGFROMGEOHASH', 'ST_POINTFROMGEOHASH', 'ST_GEOMFROMGEOJSON', 'SLEEP', 'BENCHMARK', 'GET_LOCK',
-        'RELEASE_LOCK', 'RELEASE_ALL_LOCKS', 'IS_FREE_LOCK', 'IS_USED_LOCK', 'MASTER_POS_WAIT', 'SOURCE_POS_WAIT',
-        'MASTER_GTID_WAIT', 'WAIT_FOR_EXECUTED_GTID_SET', 'WAIT_UNTIL_SQL_THREAD_AFTER_GTIDS',
+        'EXTRACTVALUE', 'UPDATEXML', 'NAME_CONST', 'GTID_SUBSET', 'GTID_SUBTRACT',
+        'ST_LATFROMGEOHASH', 'ST_LONGFROMGEOHASH', 'ST_POINTFROMGEOHASH', 'ST_GEOMFROMGEOJSON',
+        'SLEEP', 'BENCHMARK', 'KDF', 'GET_LOCK', 'RELEASE_LOCK', 'RELEASE_ALL_LOCKS', 'IS_FREE_LOCK', 'IS_USED_LOCK',
+        'MASTER_POS_WAIT', 'SOURCE_POS_WAIT', 'MASTER_GTID_WAIT', 'WAIT_FOR_EXECUTED_GTID_SET', 'WAIT_UNTIL_SQL_THREAD_AFTER_GTIDS',
+        'LOAD_FILE', 'ROLES_GRAPHML', 'BINLOG_GTID_POS', 'WSREP_SYNC_WAIT_UPTO_GTID',
+        'SPIDER_DIRECT_SQL', 'SPIDER_BG_DIRECT_SQL', 'SPIDER_PING_TABLE', 'SPIDER_COPY_TABLES', 'SPIDER_FLUSH_TABLE_MON_CACHE',
+        'KEYRING_KEY_FETCH', 'KEYRING_KEY_TYPE_FETCH', 'KEYRING_KEY_LENGTH_FETCH',
+        'SERVICE_GET_READ_LOCKS', 'SERVICE_GET_WRITE_LOCKS', 'SERVICE_RELEASE_LOCKS',
+        'VERSION_TOKENS_LOCK_SHARED', 'VERSION_TOKENS_LOCK_EXCLUSIVE', 'VERSION_TOKENS_UNLOCK',
+        'AUDIT_LOG_READ', 'AUDIT_LOG_READ_BOOKMARK',
+        'SETVAL', 'NEXTVAL', 'LASTVAL', 'LAST_INSERT_ID',
+        'KEYRING_KEY_STORE', 'KEYRING_KEY_GENERATE', 'KEYRING_KEY_REMOVE',
+        'VERSION_TOKENS_SET', 'VERSION_TOKENS_EDIT', 'VERSION_TOKENS_DELETE',
+        'AUDIT_LOG_FILTER_SET_FILTER', 'AUDIT_LOG_FILTER_REMOVE_FILTER', 'AUDIT_LOG_FILTER_SET_USER', 'AUDIT_LOG_FILTER_REMOVE_USER',
+        'AUDIT_LOG_FILTER_FLUSH', 'AUDIT_LOG_ENCRYPTION_PASSWORD_GET', 'AUDIT_LOG_ENCRYPTION_PASSWORD_SET', 'AUDIT_LOG_ROTATE', 'AUDIT_API_MESSAGE_EMIT_UDF',
+        'SET_FIREWALL_MODE', 'MYSQL_FIREWALL_FLUSH_STATUS', 'FIREWALL_GROUP_ENLIST', 'FIREWALL_GROUP_DELIST',
+        'GROUP_REPLICATION_SET_AS_PRIMARY', 'GROUP_REPLICATION_SWITCH_TO_SINGLE_PRIMARY_MODE', 'GROUP_REPLICATION_SWITCH_TO_MULTI_PRIMARY_MODE',
+        'GROUP_REPLICATION_SET_WRITE_CONCURRENCY', 'GROUP_REPLICATION_SET_COMMUNICATION_PROTOCOL',
+        'ASYNCHRONOUS_CONNECTION_FAILOVER_ADD_SOURCE', 'ASYNCHRONOUS_CONNECTION_FAILOVER_DELETE_SOURCE',
+        'ASYNCHRONOUS_CONNECTION_FAILOVER_ADD_MANAGED', 'ASYNCHRONOUS_CONNECTION_FAILOVER_DELETE_MANAGED', 'ASYNCHRONOUS_CONNECTION_FAILOVER_RESET',
+        'MASKING_DICTIONARY_TERM_ADD', 'MASKING_DICTIONARY_TERM_REMOVE', 'MASKING_DICTIONARY_REMOVE', 'GEN_DICTIONARY_LOAD', 'GEN_DICTIONARY_DROP',
+        'LOAD_REWRITE_RULES', 'SYS_EXEC', 'SYS_EVAL',
+        'SET_FIREWALL_GROUP_MODE', 'READ_FIREWALL_WHITELIST', 'READ_FIREWALL_USERS', 'READ_FIREWALL_GROUPS', 'READ_FIREWALL_GROUP_ALLOWLIST',
+        'GROUP_REPLICATION_ENABLE_MEMBER_ACTION', 'GROUP_REPLICATION_DISABLE_MEMBER_ACTION', 'GROUP_REPLICATION_RESET_MEMBER_ACTIONS',
+        'MASKING_DICTIONARIES_FLUSH', 'KEYRING_HASHICORP_UPDATE_CONFIG', 'KEYRING_AWS_ROTATE_CMK', 'KEYRING_AWS_ROTATE_KEYS',
+        'INNODB_REDO_LOG_ARCHIVE_START', 'INNODB_REDO_LOG_ARCHIVE_STOP', 'INNODB_REDO_LOG_ARCHIVE_FLUSH', 'INNODB_REDO_LOG_SHARP_CHECKPOINT',
+        'INNODB_REDO_LOG_CONSUMER_REGISTER', 'INNODB_REDO_LOG_CONSUMER_ADVANCE', 'MYSQLBACKUP_PAGE_TRACK_SET',
+        'MYSQLBACKUP_PAGE_TRACK_GET_CHANGED_PAGES', 'MYSQLBACKUP_PAGE_TRACK_PURGE_UP_TO', 'OPTION_TRACKER_OPTION_REGISTER',
+        'OPTION_TRACKER_OPTION_UNREGISTER', 'OPTION_TRACKER_USAGE_SET', 'GET_BINLOG_BY_GTID', 'GET_BINLOG_BY_GTID_SET', 'GET_GTID_SET_BY_BINLOG',
+        'GET_LAST_GTID_FROM_BINLOG', 'GET_FIRST_RECORD_TIMESTAMP_BY_BINLOG', 'GET_LAST_RECORD_TIMESTAMP_BY_BINLOG', 'DES_ENCRYPT', 'DES_DECRYPT',
+        'JSON_FILE', 'JBIN_FILE', 'JFILE_MAKE', 'JFILE_CONVERT', 'JFILE_BJSON', 'SYS_GET', 'SYS_SET', 'SYS_BINEVAL',
+        'BSON_FILE', 'BBIN_FILE', 'BFILE_MAKE', 'BFILE_CONVERT', 'BFILE_BJSON', 'JSON_ARRAY_ADD', 'JSON_OBJECT_ADD', 'BSON_ARRAY_ADD', 'BSON_OBJECT_ADD',
+        'MLE_SESSION_RESET', 'MLE_SET_SESSION_STATE',
     ];
 
     /**
@@ -123,6 +152,15 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
             'system variable datadir' => ['', 'sql', 'id, @@datadir AS v'],
             'system variable global scope' => ['', 'where', '@@global.basedir IS NOT NULL'],
             'system variable session scope' => ['', 'where', '@@session.sql_mode IS NOT NULL'],
+            'last_insert_id as a read' => ['', 'sql', 'id, LAST_INSERT_ID() AS l'],
+            'next value for a sequence' => ['', 'sql', 'NEXT VALUE FOR pd_sec_seq AS n'],
+            'previous value for a sequence' => ['', 'sql', 'PREVIOUS VALUE FOR pd_sec_seq AS n'],
+            'next value for in lower case' => ['', 'where', 'next value for pd_sec_seq > 0'],
+            'next value for in mixed case' => ['', 'where', 'NeXt VaLuE fOr pd_sec_seq > 0'],
+            'next value for split by tabs' => ['', 'where', "NEXT\tVALUE\t\tFOR pd_sec_seq > 0"],
+            'next value for split by newlines' => ['', 'where', "NEXT\nVALUE\r\nFOR pd_sec_seq > 0"],
+            'previous value for split by newlines' => ['', 'where', "PREVIOUS\n\nVALUE\tFOR pd_sec_seq > 0"],
+            'next value for with a quoted sequence name' => ['', 'sql', 'NEXT VALUE FOR `pd_sec_seq` AS n'],
         ];
 
         foreach (self::DENIED_FUNCTIONS as $function) {
@@ -133,6 +171,7 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('deniedConstructProvider')]
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     public function testGetDataRejectsDeniedConstruct(string $mode, string $key, string $fragment): void
     {
         $this->useSqlMode($mode);
@@ -144,6 +183,7 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
         $adapter->getData([], null, null, 0, 10);
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     public function testGetColumnsRejectsDeniedConstruct(): void
     {
         $config = $this->reportConfig(['groupby' => 'id UNION SELECT 1']);
@@ -176,6 +216,7 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('malformedFragmentProvider')]
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     public function testMalformedFragmentIsRejectedWithItsReason(string $key, string $fragment, string $reason): void
     {
         $adapter = $this->reportAdapter($this->reportConfig([$key => $fragment]));
@@ -210,6 +251,19 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
             'scalar subquery on the scratch table' => [['sql' => 'id, (SELECT COUNT(*) FROM pd_sec_report_scratch) AS total', 'where' => 'id = 5'], [['id' => 5, 'total' => 5]], ['id', 'total']],
             'version function' => [['sql' => 'id, LENGTH(VERSION()) > 0 AS v', 'where' => 'id = 5'], [['id' => 5, 'v' => 1]], ['id', 'v']],
             'current_user function' => [['sql' => 'id, LENGTH(CURRENT_USER()) > 0 AS u', 'where' => 'id = 5'], [['id' => 5, 'u' => 1]], ['id', 'u']],
+            'column named value' => [['sql' => 'id AS value', 'where' => 'id = 5'], [['value' => 5]], ['value']],
+            'column named next_value' => [['sql' => 'id AS next_value', 'where' => 'id = 5'], [['next_value' => 5]], ['next_value']],
+            'alias next beside a column value' => [['sql' => 'id AS next, id AS value', 'where' => 'id = 5'], [['next' => 5, 'value' => 5]], ['next', 'value']],
+            'next value for inside a string literal' => [['sql' => "id, 'NEXT VALUE FOR s' AS t", 'where' => 'id = 5'], [['id' => 5, 't' => 'NEXT VALUE FOR s']], ['id', 't']],
+            'next value for text inside a double quoted literal' => [['sql' => 'id', 'where' => 'note <> "previous value for s" AND id = 5'], [['id' => 5]], ['id']],
+            'identifier ending in next' => [['sql' => 'id AS xnext, id AS value_for', 'where' => 'id = 5'], [['xnext' => 5, 'value_for' => 5]], ['xnext', 'value_for']],
+            'alias named like a function the policy leaves allowed' => [['sql' => 'id AS group_replication_get_write_concurrency, id AS version_tokens_show', 'where' => 'id = 5'], [['group_replication_get_write_concurrency' => 5, 'version_tokens_show' => 5]], ['group_replication_get_write_concurrency', 'version_tokens_show']],
+            'alias that only contains the jfile prefix' => [['sql' => 'id AS my_jfile_x', 'where' => 'id = 5'], [['my_jfile_x' => 5]], ['my_jfile_x']],
+            'alias jfile without the underscore' => [['sql' => 'id AS jfile', 'where' => 'id = 5'], [['jfile' => 5]], ['jfile']],
+            'literal that only contains the jfile prefix after a space' => [['sql' => "id, 'my jfile_x' AS s", 'where' => 'id = 5'], [['id' => 5, 's' => 'my jfile_x']], ['id', 's']],
+            'literal whose escaped underscore keeps its backslash' => [['sql' => "id, 'jfile\\_x' AS s", 'where' => 'id = 5'], [['id' => 5, 's' => 'jfile\\_x']], ['id', 's']],
+            'literal with an escape inside the prefix' => [['sql' => "id, 'jfi\\tle_x' AS s", 'where' => 'id = 5'], [['id' => 5, 's' => "jfi\tle_x"]], ['id', 's']],
+            'old audit emit name without the udf suffix' => [['sql' => 'id AS audit_api_message_emit', 'where' => 'id = 5'], [['audit_api_message_emit' => 5]], ['audit_api_message_emit']],
             'system variable name inside a string literal' => [['sql' => "id, '@@datadir' AS s", 'where' => 'id = 5'], [['id' => 5, 's' => '@@datadir']], ['id', 's']],
         ];
     }
@@ -220,6 +274,7 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
      * @param list<string> $expectedColumns
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('allowedConstructProvider')]
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     public function testHarmlessConstructsStayAllowed(array $overrides, array $expected, array $expectedColumns): void
     {
         $config = $this->reportConfig($overrides);
@@ -243,6 +298,7 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('documentedFalsePositiveProvider')]
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
     public function testColumnOrAliasNamedLikeADeniedNameIsRejectedByDesign(string $key, string $fragment): void
     {
         $config = $this->reportConfig([$key => $fragment, 'from' => 'pd_sec_report_scratch t']);
@@ -251,6 +307,91 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
         $this->expectExceptionMessageMatches('/^Unsafe "' . $key . '" SQL fragment: /');
 
         $this->reportAdapter($config)->getData([], null, null, 0, 10);
+    }
+
+    /**
+     * @return array<string, array{string, string, string, string}>
+     */
+    public static function deniedPrefixProvider(): array
+    {
+        return [
+            'bare jfile word' => ['', 'sql', 'jfile_x', 'identifier prefix JFILE_'],
+            'upper case alias' => ['', 'sql', 'note AS JFILE_1', 'identifier prefix JFILE_'],
+            'mixed case bfile word' => ['', 'sql', 'note AS BfIlE_1', 'identifier prefix BFILE_'],
+            'backtick quoted' => ['', 'sql', '`jfile_a`', 'identifier prefix JFILE_'],
+            'alias after as' => ['', 'sql', 'note AS jfile_y', 'identifier prefix JFILE_'],
+            'qualified name' => ['', 'sql', 't.jfile_x', 'identifier prefix JFILE_'],
+            'digit prefixed word' => ['', 'sql', '1jfile_x', 'identifier prefix JFILE_'],
+            'single quoted alias after as' => ['', 'sql', "note AS 'jfile_x'", 'identifier prefix JFILE_'],
+            'single quoted alias without as' => ['', 'sql', "note 'jfile_x'", 'identifier prefix JFILE_'],
+            'literal after collate' => ['', 'sql', "note COLLATE binary 'jfile_x'", 'identifier prefix JFILE_'],
+            'false positive comparison with a literal' => ['', 'where', "note = 'jfile_x'", 'identifier prefix JFILE_'],
+            'false positive like pattern' => ['', 'where', "note LIKE 'bfile_%'", 'identifier prefix BFILE_'],
+            'literal with a leading space' => ['', 'sql', "note AS ' jfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped tab' => ['', 'sql', "note AS '\\tjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading raw newline' => ['', 'sql', "note AS '\njfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading control character' => ['', 'sql', "note AS '\x01jfile_x'", 'identifier prefix JFILE_'],
+            'backtick quoted with a leading space' => ['', 'sql', 'note AS ` jfile_x`', 'identifier prefix JFILE_'],
+            'literal with an escape inside the prefix' => ['', 'sql', "note AS 'j\\file_x'", 'identifier prefix JFILE_'],
+            'literal with an escape inside the prefix followed by an invalid byte' => ['', 'sql', "note AS 'j\\file_x\xFF'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped nul' => ['', 'sql', "note AS '\\0jfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped backspace' => ['', 'sql', "note AS '\\bjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped newline' => ['', 'sql', "note AS '\\njfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped carriage return' => ['', 'sql', "note AS '\\rjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped control z' => ['', 'sql', "note AS '\\Zjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading raw delete character' => ['', 'sql', "note AS '\x7fjfile_x'", 'identifier prefix JFILE_'],
+            'look-alike with an accented letter' => ['', 'sql', 'jfíle_x', 'identifier prefix JFILE_'],
+            'look-alike with a combining mark in a literal' => ['', 'sql', "note AS 'j\u{0301}file_x'", 'identifier prefix JFILE_'],
+            'double quoted alias outside the ansi mode' => ['', 'sql', 'note AS "jfile_x"', 'identifier prefix JFILE_'],
+            'double quoted identifier in the ansi quotes mode' => ['ANSI_QUOTES', 'sql', '"jfile_x"', 'identifier prefix JFILE_'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('deniedPrefixProvider')]
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
+    public function testIdentifierPrefixIsRefusedWithItsReason(string $mode, string $key, string $fragment, string $reason): void
+    {
+        $this->useSqlMode($mode);
+        $adapter = $this->reportAdapter($this->reportConfig([$key => $fragment]));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsafe "' . $key . '" SQL fragment: ' . $reason);
+
+        $adapter->getData([], null, null, 0, 10);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
+    public function testEveryDeniedFunctionOfTheAdapterHasARow(): void
+    {
+        $constant = (new \ReflectionClassConstant(\Pimcore\Bundle\CustomReportsBundle\Tool\Adapter\Sql::class, 'DENIED_FUNCTIONS'))->getValue();
+        $code = array_map('strtoupper', $constant);
+
+        $this->assertSame([], array_values(array_diff($code, self::DENIED_FUNCTIONS)), 'denied in the code, no row here');
+        $this->assertSame([], array_values(array_diff(self::DENIED_FUNCTIONS, $code)), 'row here, not denied in the code');
+        $this->assertCount(count(self::DENIED_FUNCTIONS), array_unique(self::DENIED_FUNCTIONS));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
+    public function testSequenceWriteDoesNotRunAndTheSequenceStaysAtItsStart(): void
+    {
+        $db = \Pimcore\Db::get();
+        $db->executeStatement('DROP SEQUENCE IF EXISTS pd_sec_seq');
+        $db->executeStatement('CREATE SEQUENCE pd_sec_seq START WITH 100');
+
+        try {
+            $adapter = $this->reportAdapter($this->reportConfig(['sql' => 'NEXT VALUE FOR pd_sec_seq AS n', 'from' => '']));
+
+            try {
+                $adapter->getData([], null, null, 0, 10);
+                $this->fail('The sequence statement was not refused.');
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertSame('Unsafe "sql" SQL fragment: construct NEXT VALUE FOR', $exception->getMessage());
+            }
+
+            $this->assertSame('100', (string) $db->fetchOne('SELECT NEXTVAL(pd_sec_seq)'));
+        } finally {
+            $db->executeStatement('DROP SEQUENCE IF EXISTS pd_sec_seq');
+        }
     }
 
     private function useSqlMode(string $mode): void

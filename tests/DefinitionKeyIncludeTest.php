@@ -43,10 +43,22 @@ final class DefinitionKeyIncludeTest extends \PHPUnit\Framework\TestCase
 
     private static function removeFixtures(): void
     {
-        $class = \Pimcore\Model\DataObject\ClassDefinition::getByName(self::HOST_CLASS);
+        $classId = \Pimcore\Db::get()->fetchOne('SELECT `id` FROM `classes` WHERE `name` = ?', [self::HOST_CLASS]);
 
-        if ($class instanceof \Pimcore\Model\DataObject\ClassDefinition) {
-            $class->delete();
+        if (false !== $classId) {
+            $class = \Pimcore\Model\DataObject\ClassDefinition::getById((string) $classId, true);
+
+            if ($class instanceof \Pimcore\Model\DataObject\ClassDefinition) {
+                $class->delete();
+            }
+
+            \Pimcore\Cache\RuntimeCache::set('class_' . $classId, null);
+
+            $name = self::HOST_CLASS;
+            \PHPUnit\Framework\Assert::assertFileDoesNotExist(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_' . $name . '.php');
+            \PHPUnit\Framework\Assert::assertFileDoesNotExist(PIMCORE_CLASS_DIRECTORY . '/DataObject/' . $name . '.php');
+            \PHPUnit\Framework\Assert::assertDirectoryDoesNotExist(PIMCORE_CLASS_DIRECTORY . '/DataObject/' . $name);
+            \PHPUnit\Framework\Assert::assertFalse(\Pimcore\Db::get()->fetchOne('SELECT `id` FROM `classes` WHERE `name` = ?', [$name]));
         }
 
         $brick = \Pimcore\Model\DataObject\Objectbrick\Definition::getByKey(self::VALID_KEY);

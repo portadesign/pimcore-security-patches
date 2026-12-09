@@ -455,6 +455,13 @@ final class TwigSandboxMutatorTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('pimcore-system-treepreview', $rendered);
     }
 
+    public function testEmptyArrayThumbnailConfigStaysAllowedInsideTheSandbox(): void
+    {
+        $rendered = $this->render('{{ asset.getThumbnail({}).getConfig().getFormat() }}', ['asset' => new \Pimcore\Model\Asset\Image()]);
+
+        $this->assertSame('SOURCE', $rendered);
+    }
+
     public function testArrayThumbnailConfigStaysAllowedOutsideSandbox(): void
     {
         $config = \Pimcore\Model\Asset\Image\Thumbnail\Config::getByAutoDetect(['width' => 100]);

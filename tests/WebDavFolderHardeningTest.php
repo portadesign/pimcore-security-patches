@@ -123,6 +123,7 @@ final class WebDavFolderHardeningTest extends \PHPUnit\Framework\TestCase
         return [
             'file without delete right' => ['protected file'],
             'folder without delete right' => ['protected folder'],
+            'file without delete right inside the last of 501 folders' => ['protected child of the last folder'],
         ];
     }
 
@@ -134,12 +135,13 @@ final class WebDavFolderHardeningTest extends \PHPUnit\Framework\TestCase
             $filler[] = $this->createAssetFolder(parentId: $this->target->getId(), filename: sprintf('f%03d', $i));
         }
 
-        $last = 'protected folder' === $kind
-            ? $this->createAssetFolder(parentId: $this->target->getId(), filename: 'last')
-            : $this->createFile($this->target, 'last', 'pd-sec-last');
+        $last = 'protected file' === $kind
+            ? $this->createFile($this->target, 'last', 'pd-sec-last')
+            : $this->createAssetFolder(parentId: $this->target->getId(), filename: 'last');
+        $protected = 'protected child of the last folder' === $kind ? $this->createFile($last, 'child.txt', 'pd-sec-child') : $last;
         $this->grant([
             $this->assetWorkspace($this->folder, self::ALL_RIGHTS),
-            $this->assetWorkspace($last, [...self::ALL_RIGHTS, 'delete' => false]),
+            $this->assetWorkspace($protected, [...self::ALL_RIGHTS, 'delete' => false]),
         ]);
         $this->assertSame(501, (int) \Pimcore\Db::get()->fetchOne('SELECT COUNT(*) FROM assets WHERE parentId = ?', [$this->target->getId()]));
 
@@ -150,7 +152,16 @@ final class WebDavFolderHardeningTest extends \PHPUnit\Framework\TestCase
         $this->assertFolderIntact($this->target, '/' . self::FOLDER . '/target');
         $this->assertFolderIntact($filler[0], '/' . self::FOLDER . '/target/f000');
         $this->assertFolderIntact($filler[499], '/' . self::FOLDER . '/target/f499');
-        $this->assertNotNull(\Pimcore\Model\Asset::getById($last->getId(), ['force' => true]));
+        $lastPath = '/' . self::FOLDER . '/target/last';
+        if ('protected file' === $kind) {
+            $this->assertFileIntact($last, $lastPath, 'pd-sec-last');
+        } else {
+            $this->assertFolderIntact($last, $lastPath);
+        }
+
+        if ('protected child of the last folder' === $kind) {
+            $this->assertFileIntact($protected, $lastPath . '/child.txt', 'pd-sec-child');
+        }
     }
 
     public function testProtectedFolderDeepInTheTreeBlocksTheDelete(): void
