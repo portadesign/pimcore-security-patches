@@ -317,7 +317,6 @@ final class DefinitionKeyIncludeTest extends \PHPUnit\Framework\TestCase
             @unlink(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_' . self::HOST_CLASS . '.php');
         }
 
-
         $brick = \Pimcore\Model\DataObject\Objectbrick\Definition::getByKey(self::VALID_KEY);
 
         if ($brick instanceof \Pimcore\Model\DataObject\Objectbrick\Definition) {

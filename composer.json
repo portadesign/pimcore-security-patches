@@ -80,7 +80,7 @@
                 {
                     "description": "CVE-2026-55416: custom report fragments checked under every sql_mode lexer (UNION, INTO, system schemas, denied functions, @@, malformed literals), identifiers and field lists validated or quoted; offset and limit cast to int",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
-                    "sha256": "20eb17e8dcbc9c7aeba0485e4a9dbf8aeab10e49fe6e6b8b18db52dbf64d4aa5"
+                    "sha256": "1694f13bf249e4d0d7fbbaf6480bfb4a55b7ddaa26641e15997f234c63382880"
                 },
                 {
                     "description": "PD-2026-003: select-type grid filter value quoted and LIKE-escaped",

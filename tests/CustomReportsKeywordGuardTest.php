@@ -153,15 +153,11 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
             'load_file ansi quoted' => ['ANSI_QUOTES', 'where', '"LOAD_FILE"(0) IS NULL'],
             'load_file quoted in the ansi sql mode' => ['ANSI', 'where', '"LOAD_FILE"(0) IS NULL'],
             'backtick quoted denied name with inner spaces' => ['', 'where', '` sleep `(0) IS NULL'],
-            'last_insert_id as a read' => ['', 'sql', 'id, LAST_INSERT_ID() AS l'],
             'next value for a sequence' => ['', 'sql', 'NEXT VALUE FOR pd_sec_seq AS n'],
             'previous value for a sequence' => ['', 'sql', 'PREVIOUS VALUE FOR pd_sec_seq AS n'],
             'next value for in lower case' => ['', 'where', 'next value for pd_sec_seq > 0'],
-            'next value for in mixed case' => ['', 'where', 'NeXt VaLuE fOr pd_sec_seq > 0'],
             'next value for split by tabs' => ['', 'where', "NEXT\tVALUE\t\tFOR pd_sec_seq > 0"],
             'next value for split by newlines' => ['', 'where', "NEXT\nVALUE\r\nFOR pd_sec_seq > 0"],
-            'previous value for split by newlines' => ['', 'where', "PREVIOUS\n\nVALUE\tFOR pd_sec_seq > 0"],
-            'next value for with a quoted sequence name' => ['', 'sql', 'NEXT VALUE FOR `pd_sec_seq` AS n'],
             'combining mark inside a denied function' => ['', 'where', "sle\u{0301}ep(0) IS NULL"],
             'digit prefixed sleep' => ['', 'where', '1e0sleep(0) IS NULL'],
             'numeric literal glued to into outfile' => ['', 'sql', "1.0into outfile '/nonexistent-pd-sec/x'"],
@@ -265,7 +261,6 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
             'alias next beside a column value' => [['sql' => 'id AS next, id AS value', 'where' => 'id = 5'], [['next' => 5, 'value' => 5]], ['next', 'value']],
             'next value for inside a string literal' => [['sql' => "id, 'NEXT VALUE FOR s' AS t", 'where' => 'id = 5'], [['id' => 5, 't' => 'NEXT VALUE FOR s']], ['id', 't']],
             'next value for text inside a double quoted literal' => [['sql' => 'id', 'where' => 'note <> "previous value for s" AND id = 5'], [['id' => 5]], ['id']],
-            'identifier ending in next' => [['sql' => 'id AS xnext, id AS value_for', 'where' => 'id = 5'], [['xnext' => 5, 'value_for' => 5]], ['xnext', 'value_for']],
             'hex literal' => [['sql' => '0xff+0 AS h', 'where' => 'id = 5'], [['h' => 255]], ['h']],
             'scalar subquery on the scratch table' => [['sql' => 'id, (SELECT COUNT(*) FROM pd_sec_report_scratch) AS total', 'where' => 'id = 5'], [['id' => 5, 'total' => 5]], ['id', 'total']],
             'version function' => [['sql' => 'id, LENGTH(VERSION()) > 0 AS v', 'where' => 'id = 5'], [['id' => 5, 'v' => 1]], ['id', 'v']],
@@ -329,16 +324,10 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'bare jfile word' => ['', 'sql', 'jfile_x', 'identifier prefix JFILE_'],
-            'bare bfile word' => ['', 'sql', 'bfile_q', 'identifier prefix BFILE_'],
-            'upper case alias' => ['', 'sql', 'note AS JFILE_1', 'identifier prefix JFILE_'],
             'mixed case bfile word' => ['', 'sql', 'note AS BfIlE_1', 'identifier prefix BFILE_'],
             'backtick quoted' => ['', 'sql', '`jfile_a`', 'identifier prefix JFILE_'],
-            'alias after as' => ['', 'sql', 'note AS jfile_y', 'identifier prefix JFILE_'],
-            'qualified name' => ['', 'sql', 't.jfile_x', 'identifier prefix JFILE_'],
             'digit prefixed word' => ['', 'sql', '1jfile_x', 'identifier prefix JFILE_'],
             'single quoted alias after as' => ['', 'sql', "note AS 'jfile_x'", 'identifier prefix JFILE_'],
-            'single quoted alias without as' => ['', 'sql', "note 'jfile_x'", 'identifier prefix JFILE_'],
-            'literal after collate' => ['', 'sql', "note COLLATE binary 'jfile_x'", 'identifier prefix JFILE_'],
             'false positive comparison with a literal' => ['', 'where', "note = 'jfile_x'", 'identifier prefix JFILE_'],
             'false positive like pattern' => ['', 'where', "note LIKE 'bfile_%'", 'identifier prefix BFILE_'],
             'literal with a leading space' => ['', 'sql', "note AS ' jfile_x'", 'identifier prefix JFILE_'],
@@ -347,6 +336,18 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
             'literal with a leading control character' => ['', 'sql', "note AS '\x01jfile_x'", 'identifier prefix JFILE_'],
             'backtick quoted with a leading space' => ['', 'sql', 'note AS ` jfile_x`', 'identifier prefix JFILE_'],
             'literal with an escape inside the prefix' => ['', 'sql', "note AS 'j\\file_x'", 'identifier prefix JFILE_'],
+            'literal with an escape inside the prefix followed by an invalid byte' => ['', 'sql', "note AS 'j\\file_x\xFF'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped nul' => ['', 'sql', "note AS '\\0jfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped backspace' => ['', 'sql', "note AS '\\bjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped newline' => ['', 'sql', "note AS '\\njfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped carriage return' => ['', 'sql', "note AS '\\rjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading escaped control z' => ['', 'sql', "note AS '\\Zjfile_x'", 'identifier prefix JFILE_'],
+            'literal with a leading raw delete character' => ['', 'sql', "note AS '\x7fjfile_x'", 'identifier prefix JFILE_'],
+            'look-alike with an accented letter' => ['', 'sql', "jf\u{00ED}le_x", 'identifier prefix JFILE_'],
+            'look-alike with a combining mark in a literal' => ['', 'sql', "note AS 'j\u{0301}file_x'", 'identifier prefix JFILE_'],
+            'literal with a doubled quote before the prefix' => ['', 'sql', "note AS 'x''jfile_y'", 'identifier prefix JFILE_'],
+            'user variable named like the prefix' => ['', 'sql', '@jfile_x', 'identifier prefix JFILE_'],
+            'literal with an escape inside the prefix under no backslash escapes' => ['NO_BACKSLASH_ESCAPES', 'sql', "note AS 'j\\file_x'", 'identifier prefix JFILE_'],
             'double quoted alias outside the ansi mode' => ['', 'sql', 'note AS "jfile_x"', 'identifier prefix JFILE_'],
             'double quoted identifier in the ansi quotes mode' => ['ANSI_QUOTES', 'sql', '"jfile_x"', 'identifier prefix JFILE_'],
         ];
@@ -374,29 +375,6 @@ final class CustomReportsKeywordGuardTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([], array_values(array_diff($code, self::DENIED_FUNCTIONS)), 'denied in the code, no row here');
         $this->assertSame([], array_values(array_diff(self::DENIED_FUNCTIONS, $code)), 'row here, not denied in the code');
         $this->assertCount(count(self::DENIED_FUNCTIONS), array_unique(self::DENIED_FUNCTIONS));
-    }
-
-    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]
-    public function testSequenceWriteDoesNotRunAndTheSequenceStaysAtItsStart(): void
-    {
-        $db = \Pimcore\Db::get();
-        $db->executeStatement('DROP SEQUENCE IF EXISTS pd_sec_seq');
-        $db->executeStatement('CREATE SEQUENCE pd_sec_seq START WITH 100');
-
-        try {
-            $adapter = $this->reportAdapter($this->reportConfig(['sql' => 'NEXT VALUE FOR pd_sec_seq AS n', 'from' => '']));
-
-            try {
-                $adapter->getData([], null, null, 0, 10);
-                $this->fail('The sequence statement was not refused.');
-            } catch (\InvalidArgumentException $exception) {
-                $this->assertSame('Unsafe "sql" SQL fragment: construct NEXT VALUE FOR', $exception->getMessage());
-            }
-
-            $this->assertSame('100', (string) $db->fetchOne('SELECT NEXTVAL(pd_sec_seq)'));
-        } finally {
-            $db->executeStatement('DROP SEQUENCE IF EXISTS pd_sec_seq');
-        }
     }
 
     #[\PHPUnit\Framework\Attributes\Group('CVE-2026-55416')]

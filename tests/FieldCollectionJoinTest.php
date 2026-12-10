@@ -464,7 +464,6 @@ final class FieldCollectionJoinTest extends \PHPUnit\Framework\TestCase
             @unlink(PIMCORE_CLASS_DEFINITION_DIRECTORY . '/definition_' . self::CLASS_NAME . '.php');
         }
 
-
         $brick = \Pimcore\Model\DataObject\Objectbrick\Definition::getByKey(self::BRICK);
 
         if ($brick instanceof \Pimcore\Model\DataObject\Objectbrick\Definition) {
