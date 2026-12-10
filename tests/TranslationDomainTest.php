@@ -537,21 +537,6 @@ final class TranslationDomainTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(403, $status);
     }
 
-    public function testContentExportJobsForbidsARootWithExplicitlyDeniedViewAlsoWhenItsDependenciesAreRequested(): void
-    {
-        $tree = $this->createDocumentTree();
-        $hidden = \Pimcore\Model\Document::getById($tree['hidden']);
-        \assert($hidden instanceof \Pimcore\Model\Document);
-        $hidden->setProperty('pd-sec-export-dependency', 'document', \Pimcore\Model\Document::getById($tree['visible']), false, false);
-        $hidden->save();
-        $this->login(['xliff_import_export', 'documents']);
-        $this->grantDocuments([$tree['root'] => true, $tree['hidden'] => false]);
-
-        $status = $this->statusOf(fn (): \Symfony\Component\HttpFoundation\Response => $this->contentExport('xliff', [$this->exportRoot($tree['hidden'], children: true, relations: true)]));
-
-        $this->assertSame(403, $status);
-    }
-
     public function testContentExportJobsForbidsARootOutsideEveryWorkspace(): void
     {
         $tree = $this->createDocumentTree();

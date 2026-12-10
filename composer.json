@@ -78,7 +78,7 @@
                 {
                     "description": "CVE-2026-55416: SQL injection in Custom Reports SQL fragments",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.3/patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
-                    "sha256": "0def50880c4f641fbf9827badb683681c3bf1a4dd82f6998de8eaf06a5e800bc"
+                    "sha256": "02698a8a5cc31f63c91f8fdbb3ac1b8d1b24a1be3e04b612c628329e9d75ff6c"
                 },
                 {
                     "description": "CVE-2026-55220, CVE-2026-45162: restrict unserialize allowed classes",
