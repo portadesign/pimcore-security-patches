@@ -54,256 +54,256 @@
             "pimcore/pimcore": [
                 {
                     "description": "CVE-2026-23492: admin search: brick names from fields[] validated against object brick definitions, join table and alias quoted",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-23492-search-brick-join.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-23492-search-brick-join.patch",
                     "sha256": "4599127ef4a1f266013d3208094ed850e7a1addbae30eaad18731ba06c3b060c"
                 },
                 {
                     "description": "CVE-2023-47637: multiselect grid filter value quoted and LIKE-escaped",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2023-47637-multiselect-filter.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2023-47637-multiselect-filter.patch",
                     "sha256": "c3b771d3934bd17c57b65a65b03c46bb6968c488b18d9d2d1d9039d1f77c5c84"
                 },
                 {
                     "description": "CVE-2025-27617: relation, image and hotspotimage grid filter value quoted and LIKE-escaped, column quoted",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2025-27617-relation-filter-condition.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2025-27617-relation-filter-condition.patch",
                     "sha256": "727f9b2720653ec896b23f31546a628f550ba6140c691ea2bb87b8c71ff9b515"
                 },
                 {
                     "description": "CVE-2026-44741: translation grid filter column allowlist, quoted table and column",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-44741-translation-grid.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-44741-translation-grid.patch",
                     "sha256": "0810be215e3d14f95d76471809f939c7e2ebf614625fef3d31ae734e60434b57"
                 },
                 {
                     "description": "CVE-2026-44739: custom report keyword guard neutralises comments and whitespace before matching; column-config hides database error text",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-44739-custom-reports-sql.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-44739-custom-reports-sql.patch",
                     "sha256": "6dae44d23e289a9bb7097e529c23199a352020182e0ef98dd1ee721a2eec0b4e"
                 },
                 {
                     "description": "CVE-2026-55416: custom report fragments checked under every sql_mode lexer (UNION, INTO, system schemas, denied functions, @@, malformed literals), identifiers and field lists validated or quoted; offset and limit cast to int",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-55416-custom-reports-sql-fragments.patch",
                     "sha256": "1694f13bf249e4d0d7fbbaf6480bfb4a55b7ddaa26641e15997f234c63382880"
                 },
                 {
                     "description": "PD-2026-003: select-type grid filter value quoted and LIKE-escaped",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-003-select-filter.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-003-select-filter.patch",
                     "sha256": "7e1218e1856ed930b6b187ebb2070976776c6a84a039e3324ba0ef4a998dcae4"
                 },
                 {
                     "description": "PD-2026-006: note list filter column allowlist (400), quoted identifier; QueryParams date branch quoted",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-006-note-list-filter.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-006-note-list-filter.patch",
                     "sha256": "4f30b61d619fd4be32d0fe78323e1d368d8da462786cd55ac56de4b2fe48f5e7"
                 },
                 {
                     "description": "PD-2026-007: object grid classification store sort: existing field only, integer ids, quoted join alias",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-007-classificationstore-grid-sort.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-007-classificationstore-grid-sort.patch",
                     "sha256": "72dee2adba039e37a03d88b2a21357b78dfdc8b7b2605ba66512631f2ea43648"
                 },
                 {
                     "description": "CVE-2026-55634: allowlist for DataObject field names, quoted field-name DDL",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
                     "sha256": "ef4f06d151d290b2f045259b8b1a3f7f9425ba6e81abc00d9af474ffe401b046"
                 },
                 {
                     "description": "CVE-2026-55072: anchored class id/name checks, builder guards, getById() refuses invalid stored ids, quoted class-id tables",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-55072-class-definition-id-regex.patch",
                     "sha256": "2a118d34471b610bf62d307f74c0ad48153bfdd50de5fe402697099ced820241"
                 },
                 {
                     "description": "CVE-2026-5394: validated (key up to 62 characters, ValidationException) and quoted composite index DDL",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-5394-composite-index-sqli.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-5394-composite-index-sqli.patch",
                     "sha256": "7109c6f218cb463d387a69817c36607182f2a995de2e94e1ba363848198ca91d"
                 },
                 {
                     "description": "PD-2026-010: generated class docblocks escape */ in descriptions and titles; relation allowed classes limited to identifiers",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-010-class-docblock.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-010-class-docblock.patch",
                     "sha256": "d92e12867dfa840196fcd5bab1b9886a2d3f6ad5c9b4ab1c6ca18c0877d7ee8d"
                 },
                 {
                     "description": "CVE-2026-55220: serialized-grammar walker (Serialize::unserializeAllowlisted(), unserializeSubtypes()) for Hotspotimage, ImageGallery, Block, Video, Site and TmpStore",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-55220-unserialize-hardening.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-55220-unserialize-hardening.patch",
                     "sha256": "e1ea43a829f52e1b0de2ca15c4fa21e76fc6d0f8e829e5fbedc1154f91760934"
                 },
                 {
                     "description": "CVE-2026-45162: remaining unserialize paths through the walker and HMAC-signed session elements (apply after the CVE-2026-55220 patch)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-45162-unserialize-remaining.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-45162-unserialize-remaining.patch",
                     "sha256": "1226f61f62bbf1098c09db04c3cd3b9456af7157fa37066abd11622fe8ce1144"
                 },
                 {
                     "description": "CVE-2026-23493: HTTP error log no longer stores cookies and server variables (apply after the CVE-2026-55220 patch)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-23493-http-error-log.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-23493-http-error-log.patch",
                     "sha256": "6ded86f24a667f2460d578b591c7c36872c11b87fbebaef019eb0875524523be"
                 },
                 {
                     "description": "CVE-2026-11407: Twig sandbox policy for Text layouts, mails and print, thumbnail array guard, objectTypes allowlist, asset path arguments refused in the sandbox",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
                     "sha256": "d8f59ff58e1aab51203667e3ca70dff0c80aae95232c3ff52460b601670cdb95"
                 },
                 {
                     "description": "PD-2026-002: resent logged mails, the log summary mail and workflow notification template mails sent without template rendering, mail log keeps the sent subject",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-002-mail-rendering.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-002-mail-rendering.patch",
                     "sha256": "dacf090e9749398b983afc581a0c2e79c2f6fd85073aa6daa90e68725447d164"
                 },
                 {
                     "description": "PD-2026-005: default mail sender, mail body links/files and workflow notification deeplink use the configured general.domain before the request host",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-005-mail-sender-domain.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-005-mail-sender-domain.patch",
                     "sha256": "912a7020301fe5649e0954487115cb05a64660fe61d12035f607fa37ea3659aa"
                 },
                 {
                     "description": "CVE-2026-45260, CVE-2026-45162: WebDAV MOVE missing authorization, delete-log unserialize allowlist",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-45260-webdav-move-permissions.patch",
                     "sha256": "e81278e674ae1f279917dfcc1e508282d58d8a0f5bf20dbd323051cf0fc56d92"
                 },
                 {
                     "description": "CVE-2026-45703: word and xliff export, export jobs reject elements without view permission, skip objects outside lView, word export files bound to the user",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-45703-wordexport-view-permission.patch",
                     "sha256": "c78499caf22f915b6c1ce904522230533a99c8d7c184cf25aa1acae8c75c612a"
                 },
                 {
                     "description": "PD-2026-013: XLIFF export and import need the translations permission, import steps check element and language rights, upload ids bound to the user",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-013-xliff-permissions.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-013-xliff-permissions.patch",
                     "sha256": "bb758ed36c4c068331c7121c93723997362b259587270d2f6d690e70ed9e9233"
                 },
                 {
                     "description": "PD-2026-014: WebDAV folder delete checks every descendant, hidden children not found, taken paths 409, locked folders not renamed",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-014-webdav-hardening.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-014-webdav-hardening.patch",
                     "sha256": "0a7e5a1af1ce15aa7b061e382e3d8807d0f36cdce2fe7733f790af5cb3e7c967"
                 },
                 {
                     "description": "CVE-2026-45704: custom report, newsletter report picker and address source enforce the sharing rule, CSV exports bound to the user",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
                     "sha256": "c1d75c4bfb452c0b04b5de24ebf8cac68bc0deac362a2990293d7e3153d2fe86"
                 },
                 {
                     "description": "CVE-2026-23494: static routes list requires the routes permission",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-23494-staticroutes-list-permission.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-23494-staticroutes-list-permission.patch",
                     "sha256": "707b2bcb85c8f37c783bd72b24c3954d47a0e4e167c2bbf58294204e858e5d82"
                 },
                 {
                     "description": "CVE-2026-23495: predefined properties list requires the predefined_properties permission",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-23495-predefined-properties-list-permission.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-23495-predefined-properties-list-permission.patch",
                     "sha256": "2128b4d268eea11b81882b637ebdc86a2a2a27a268105e29e4d8bde70c34301e"
                 },
                 {
                     "description": "CVE-2024-24822: tag actions require tags_configuration or tags_assignment",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2024-24822-tags-permissions.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2024-24822-tags-permissions.patch",
                     "sha256": "85785d69516dfa75d675d1540f12b049d26000fa45a83e08f61a6afe5981589f"
                 },
                 {
                     "description": "CVE-2024-41109: index statistics require system_settings",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2024-41109-statistics-permission.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2024-41109-statistics-permission.patch",
                     "sha256": "7d56a5c37ee254a5f9e87d6286f0069566e34ff82e235dbb979a5d968a182b60"
                 },
                 {
                     "description": "PD-2026-004: export download 404s name no filesystem path; XLIFF export ids validated",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-004-path-disclosure.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-004-path-disclosure.patch",
                     "sha256": "736e807cfe3d71497add6b640e89da299d79f8dd0b7baa8e30397641519ee161"
                 },
                 {
                     "description": "PD-2026-015: translation domain validated before it names a table; admin accepts only existing domains, merge-item and cleanup permission checks",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-015-translation-domain.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-015-translation-domain.patch",
                     "sha256": "136ea153a8698b51bc0b564a3a03a6234f96d1258ef761360a89a6229a17061f"
                 },
                 {
                     "description": "GHSA-jmh9-6rjq-gjh9: jQuery.htmlPrefilter identity in the image editor (minipaint) bundle (CVE-2020-11022)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-GHSA-jmh9-6rjq-gjh9-minipaint-jquery.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-GHSA-jmh9-6rjq-gjh9-minipaint-jquery.patch",
                     "sha256": "a64f40254f7969658b845996714f93471f7a97c027b506b3557c29d6dfcbf62e"
                 },
                 {
                     "description": "GHSA-jmh9-6rjq-gjh9: Content-Security-Policy for the image editor response, inline handlers only by hash (CVE-2020-11022, CVE-2020-11023)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-GHSA-jmh9-6rjq-gjh9-minipaint-csp.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-GHSA-jmh9-6rjq-gjh9-minipaint-csp.patch",
                     "sha256": "e6134a61a962f3dc248efb81f818a9f5d5e568f7dee9e1038e7ba41fd0a8fe01"
                 },
                 {
                     "description": "CVE-2024-23648, CVE-2024-25625: reset and invitation links built on general.domain",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2024-23648-host-header-links.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2024-23648-host-header-links.patch",
                     "sha256": "e0972c8c4d572d4b2a2a1ff0b6b2046f10fb037c64ca4664e7ce5da178e87414"
                 },
                 {
                     "description": "CVE-2025-24980: neutral lost-password answer",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2025-24980-lostpassword-enumeration.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2025-24980-lostpassword-enumeration.patch",
                     "sha256": "2e60cf285db0028aabb613ff615f4140ce3930159435ea84b3defa124db2ee94"
                 },
                 {
                     "description": "CVE-2023-5844: reject unchanged password",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2023-5844-password-reuse.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2023-5844-password-reuse.patch",
                     "sha256": "539d8ce427cc55a616d5810e641f585414a9417a1fe278442f58afa44d6dcf1a"
                 },
                 {
                     "description": "CVE-2025-30166: sanitize HTML of the admin test mail",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2025-30166-test-mail-html.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2025-30166-test-mail-html.patch",
                     "sha256": "13ea765dd130e0a6c65a365505791523d84e2aa2c61b3b2129d53dec31135054"
                 },
                 {
                     "description": "CVE-2023-46722, CVE-2023-5873: PDF preview response headers",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2023-46722-pdf-preview-headers.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2023-46722-pdf-preview-headers.patch",
                     "sha256": "531618db050a3ca1ce42a811e0c41744ddb1e38f27b260ba059967e9c3b875e7"
                 },
                 {
                     "description": "CVE-2023-42817: single-pass sprintf in admin JS",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2023-42817-sprintf.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2023-42817-sprintf.patch",
                     "sha256": "86925dead9d0ce05b37f104593f94648aa3712e58bee89cfa2075d458a3d8494"
                 },
                 {
                     "description": "CVE-2026-115898: lost-password and invitation mails sent without template rendering (apply after the Mail::sendWithoutRendering patch)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-115898-reset-mail-rendering.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-115898-reset-mail-rendering.patch",
                     "sha256": "a49d18e5e15d266b06d35089c6792f00bd6b7760c33a3987ef58241bcc842509"
                 },
                 {
                     "description": "CVE-2026-115891: notification grid filter accepts only the title and date properties (ValidationException)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-115891-notification-filter.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-115891-notification-filter.patch",
                     "sha256": "293f5b812d5520ff6932ec6fa8d6153609af140f69e904e3c2f16f929a6ea553"
                 },
                 {
                     "description": "CVE-2026-115890: brick and field collection definition keys validated before include; listing JOIN fieldname and tables quoted",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-115890-listing-fieldcollection-join.patch",
                     "sha256": "ae43e838d4496f5efc65b05339825aca550ee37bbb05aeb022ce6b21e8d450fd"
                 },
                 {
                     "description": "CVE-2026-5362: Embed editable outputs a single http(s) URL only and escapes URLs no provider recognises (apply after the CVE-2026-45162 patch)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-5362-embed-editable-xss.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-5362-embed-editable-xss.patch",
                     "sha256": "46e2edbca8477fc2535830b975f91c99c35a96b9c777739ab4a09620e082d4fb"
                 },
                 {
                     "description": "PD-2026-008: template syntax outside the document's own editables neutralised before the second mail render, plain text part without another pass (apply after the CVE-2026-11407 and PD-2026-005 patches)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-008-mail-document-params.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-008-mail-document-params.patch",
                     "sha256": "5bb4c08bdc771653285ee7179a8b6d6caed223bafe421bd3b3b9e8e62d9d7b3a"
                 },
                 {
                     "description": "CVE-2026-115898: workflow notification deeplink percent-encodes the router base URL (apply after the PD-2026-002 and PD-2026-005 patches)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-CVE-2026-115898-workflow-deeplink.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-CVE-2026-115898-workflow-deeplink.patch",
                     "sha256": "35f707c0c84dec61b98e5488f237e39cc9e8b06e14ae7abe97283051c6339eb8"
                 },
                 {
                     "description": "PD-2026-011: image thumbnail callback options refused while the Twig sandbox is active (apply after the CVE-2026-11407 patch)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/pimcore-PD-2026-011-twig-thumbnail-callbacks.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/pimcore-PD-2026-011-twig-thumbnail-callbacks.patch",
                     "sha256": "42b5034ac1c40b088615c37a2fc8fb9d8dc1d16308f61fba0d3308cd4cca8f4d"
                 }
             ],
             "spomky-labs/otphp": [
                 {
                     "description": "GHSA-2jx3-65f3-xr8r: provisioning URI keys no longer write object properties; setParameter() rejects the internal names, the factory accepts only string values, no label key and no numeric key",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/otphp-GHSA-2jx3-65f3-xr8r-provisioning-uri-parameters.patch",
                     "sha256": "106c5d75a800399592fde5433d3f73fa4a8e148e184d52f39d442d1c3a8383f4"
                 },
                 {
                     "description": "GHSA-g7m4-839x-ch6v: digits must be an integer between 1 and 10",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/otphp-GHSA-g7m4-839x-ch6v-digits-bound.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/otphp-GHSA-g7m4-839x-ch6v-digits-bound.patch",
                     "sha256": "c08b37124f0c122f2ed94ba29892af528cead0634f4ddac2340c86c02e04f06f"
                 },
                 {
                     "description": "GHSA-526c-px8p-72x8: HOTP verification window bounded at PHP_INT_MAX - 1 without integer overflow",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/otphp-GHSA-526c-px8p-72x8-hotp-counter-window.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/otphp-GHSA-526c-px8p-72x8-hotp-counter-window.patch",
                     "sha256": "164b132e960cf803478a3cb97a27ec7c5b27486cf91aed3a54ce768d4081466b"
                 },
                 {
                     "description": "PD-2026-009: negative OTP input rejected, TOTP::verify() returns false before the epoch, TOTP window slots before the epoch or beyond the integer range skipped, algorithm limited to HMAC digests (hardening, no public advisory)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/otphp-PD-2026-009-generation-input.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/otphp-PD-2026-009-generation-input.patch",
                     "sha256": "0d7948e13fa95813efbeae2cbf8b1808fa40a795da13dcf5a9a5bcf8d6fe37fb"
                 }
             ],
             "firebase/php-jwt": [
                 {
                     "description": "CVE-2025-45769: signing and verification refuse an HMAC key shorter than the hash output, an RSA key below 2048 bits and an EC key on a curve smaller than the algorithm names",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.3/patches/php-jwt-CVE-2025-45769-key-length.patch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.4/patches/php-jwt-CVE-2025-45769-key-length.patch",
                     "sha256": "99191810493bd0c0f13956d4aad3af2457843e0da697b83c2f8fba442ee955f4"
                 }
             ]
