@@ -169,6 +169,11 @@
                     "description": "PD-2026-011 (no CVE): no thumbnail option callbacks invoked from sandboxed Twig templates",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.4/patches/pimcore-PD-2026-011-twig-thumbnail-callbacks.patch",
                     "sha256": "d5c1ea5d672d2e3c4929a4dd740ca21ff2cf406c91be8c9b25f0bb174346c614"
+                },
+                {
+                    "description": "CVE-2026-134029: blind SSRF through the email CSS <link> fetch",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.4/patches/pimcore-CVE-2026-134029-mail-css-ssrf.patch",
+                    "sha256": "e612ba9286f8e5e0d1f3906da7f79286aebea860b6e3ce89336b1bc45068b7a5"
                 }
             ],
             "pimcore/admin-ui-classic-bundle": [

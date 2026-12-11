@@ -250,6 +250,25 @@
             "package": "pimcore/pimcore",
             "reason": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
             "patch": "patches/pimcore-CVE-2026-45704-custom-reports-share.patch"
+        },
+        {
+            "cve": "CVE-2026-134029",
+            "ghsa": "GHSA-qr7g-3424-h9pr",
+            "pksa": "PKSA-3zv5-qbmw-1nc9",
+            "status": "fixed",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-CVE-2026-134029-mail-css-ssrf.patch",
+            "notes": "Mail::embedAndModifyCss() no longer requests any URL, so the test-send, document and Pimcore\\Mail::send() paths cannot reach internal hosts, cloud metadata or redirects. Relative and root-relative stylesheets, and http(s) or protocol-relative ones on the host URL, the system domain or a domain of the document's site, are read from the web root; other hosts and schemes keep their <link> and are not inlined. Tool::getHttpData() and the shared Guzzle client are unchanged.",
+            "reason": "CVE-2026-134029 fixed by portadesign/pimcore-security-patches"
+        },
+        {
+            "cve": "GHSA-vjwg-28gv-pm8h",
+            "pksa": "PKSA-8cp9-pysj-5xkk",
+            "status": "not_affected",
+            "package": "pimcore/pimcore",
+            "justification": "vulnerable_code_not_present",
+            "impact": "Pimcore TinyMCE Bundle advisory for tinymce CVE-2024-29203 and CVE-2024-29881, patched upstream in 11.2.3 and 11.1.6.5; the 11.x range in the PKSA feed is wrong. Pimcore 11.5.4 and 11.5.14.1 ship TinyMCE 6.8.4 in bundles/TinymceBundle/public/build/tinymce (majorVersion 6, minorVersion 8.4; CVE-2024-29203 is fixed in 6.8.1), and bundles/TinymceBundle/public/js/editor.js:123 sets convert_unsafe_embeds: true (CVE-2024-29881 mitigation). Precondition: the project does not set convert_unsafe_embeds to false in its editor configuration.",
+            "reason": "GHSA-vjwg-28gv-pm8h (PKSA-8cp9-pysj-5xkk) not affected: TinyMCE 6.8.4 with convert_unsafe_embeds enabled, see vex.openvex.json"
         }
     ]
 }
