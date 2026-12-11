@@ -3,6 +3,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 pimcore_tag=${1:-v11.5.14.1}
 admin_tag=${2:-v1.7.16}
+carbon_tag=2.73.0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fetch() { mkdir -p "$3" && gh api "repos/$1/tarball/$2" | tar xz --strip-components=1 -C "$3"; }
@@ -29,7 +30,9 @@ check() {
 }
 fetch pimcore/pimcore "$pimcore_tag" "$work/pimcore"
 fetch pimcore/admin-ui-classic-bundle "$admin_tag" "$work/admin"
+fetch CarbonPHP/carbon "$carbon_tag" "$work/carbon"
 status=0
 check "$work/pimcore" pimcore/pimcore "pimcore/pimcore $pimcore_tag" || status=1
 check "$work/admin" pimcore/admin-ui-classic-bundle "pimcore/admin-ui-classic-bundle $admin_tag" || status=1
+check "$work/carbon" nesbot/carbon "nesbot/carbon $carbon_tag" || status=1
 exit $status

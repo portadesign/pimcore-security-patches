@@ -1,6 +1,6 @@
 {
     "name": "portadesign/pimcore-security-patches",
-    "description": "Security hardening of pimcore/pimcore 11.5.x and pimcore/admin-ui-classic-bundle 1.7.x against published CVEs, applied automatically on composer require, install and update",
+    "description": "Security hardening of pimcore/pimcore 11.5.x, pimcore/admin-ui-classic-bundle 1.7.x and nesbot/carbon 2.73.0 against published CVEs, applied automatically on composer require, install and update",
     "type": "composer-plugin",
     "license": "GPL-3.0-or-later",
     "authors": [
@@ -17,13 +17,15 @@
     },
     "require-dev": {
         "composer/composer": "^2.0",
+        "nesbot/carbon": "2.73.0",
         "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^11.0 || ^12.0"
     },
     "conflict": {
         "pimcore/pimcore": "<11.5.4 || >=12.0",
         "pimcore/admin-ui-classic-bundle": "<1.7.6 || >=2.0",
-        "twig/twig": "<3.27.0"
+        "twig/twig": "<3.27.0",
+        "nesbot/carbon": "<2.73.0 || >2.73.0"
     },
     "autoload": {
         "psr-4": {
@@ -39,6 +41,14 @@
         "sort-packages": true,
         "allow-plugins": {
             "cweagans/composer-patches": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": [
+                    "PKSA-f7y1-63y2-26n7",
+                    "PKSA-4m8w-st5d-6d84"
+                ]
+            }
         }
     },
     "scripts": {
@@ -217,6 +227,23 @@
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.4/patches/admin-ui-classic-bundle-PD-2026-012-note-filter.patch",
                     "sha256": "51f94943eec1e75209bd98d10ad62b68f3f979ff5eacaa583dc8d3cbc80ab756"
                 }
+            ],
+            "nesbot/carbon": [
+                {
+                    "description": "CVE-2026-141398: isoFormat() and translatedFormat() quadratic in the format length (backport of CarbonPHP/carbon c3ce3f3f1a9c, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.4/patches/nesbot-carbon-CVE-2026-141398-iso-format-linear.patch",
+                    "sha256": "be5314eb61d47342f4743945bdc9724d80e6724a37b363c6eb9df35b0c8f8900"
+                },
+                {
+                    "description": "CVE-2026-140253: CarbonInterval::fromString() quadratic in the number of parts (backport of CarbonPHP/carbon 2405a576007b, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.4/patches/nesbot-carbon-CVE-2026-140253-interval-from-string-linear.patch",
+                    "sha256": "591a1bec7d748c8f10d4d8eddb232a68aba89d11a0aa9fc67a0e93393931e73a"
+                }
+            ]
+        },
+        "composer-patches": {
+            "disable-resolvers": [
+                "\\cweagans\\Composer\\Resolver\\RootComposer"
             ]
         }
     }
