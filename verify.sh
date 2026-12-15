@@ -4,6 +4,7 @@ root=$(cd "$(dirname "$0")" && pwd)
 pimcore_tag=${1:-v10.6.9}
 otphp_tag=${2:-v10.0.3}
 php_jwt_tag=${3:-v6.11.1}
+carbon_tag=2.73.0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fetch() { mkdir -p "$3" && gh api "repos/$1/tarball/$2" | tar xz --strip-components=1 -C "$3"; }
@@ -50,8 +51,10 @@ check() {
 fetch pimcore/pimcore "$pimcore_tag" "$work/pimcore"
 fetch Spomky-Labs/otphp "$otphp_tag" "$work/otphp"
 fetch googleapis/php-jwt "$php_jwt_tag" "$work/php-jwt"
+fetch CarbonPHP/carbon "$carbon_tag" "$work/carbon"
 status=0
 check "$work/pimcore" pimcore/pimcore "pimcore/pimcore $pimcore_tag" || status=1
 check "$work/otphp" spomky-labs/otphp "spomky-labs/otphp $otphp_tag" || status=1
 check "$work/php-jwt" firebase/php-jwt "firebase/php-jwt $php_jwt_tag" || status=1
+check "$work/carbon" nesbot/carbon "nesbot/carbon $carbon_tag" || status=1
 exit $status
