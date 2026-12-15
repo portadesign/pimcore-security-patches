@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-10T09:20:49Z",
-    "last_updated": "2026-12-10T09:20:49Z",
+    "timestamp": "2026-12-15T10:48:52Z",
+    "last_updated": "2026-12-15T10:48:52Z",
     "version": 6,
     "tooling": "pimcore-security-patches v10.6.4",
     "statements": [
@@ -957,6 +957,31 @@
         },
         {
             "vulnerability": {
+                "name": "CVE-2026-134029",
+                "aliases": [
+                    "PKSA-3zv5-qbmw-1nc9",
+                    "GHSA-qr7g-3424-h9pr"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@10.6.9",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@10.6.9"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@v10.6.9",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@v10.6.9"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-134029-mail-css-ssrf.patch. Mail::embedAndModifyCss() (lib/Helper/Mail.php, reached by the admin test-send in bundles/AdminBundle EmailController, email documents and every Pimcore\\Mail::send()) no longer requests any URL, so these paths cannot reach internal hosts, cloud metadata or redirects. Relative and root-relative stylesheets, and http(s) or protocol-relative ones on the host URL, the system domain or a domain of the document's site, are read from the web root; other hosts and schemes keep their <link> and are not inlined. Tool::getHttpData() is unchanged."
+        },
+        {
+            "vulnerability": {
                 "name": "GHSA-2jx3-65f3-xr8r",
                 "aliases": [
                     "PKSA-qv5y-crcz-9nxw"
@@ -1051,6 +1076,56 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/php-jwt-CVE-2025-45769-key-length.patch. Disputed CVE (NVD: key lengths are expected to be set by the application); the report names HMAC and RSA key lengths below RFC 7518. Paths on 6.11.1, all closed: JWT::encode() and JWT::sign() signed, and JWT::decode() verified, with an HMAC key of any length (one byte included), an RSA key of any size OpenSSL loads (1024 bits) and an EC key on any curve (ES256 on a 112-bit curve). JWT::sign() and the verification behind JWT::decode() now throw DomainException for an HMAC key shorter than the hash output (32, 48, 64 bytes for HS256, HS384, HS512; RFC 7518 section 3.2), an RSA key below 2048 bits (section 3.3) and an EC key below 256 bits for ES256 and ES256K or 384 bits for ES384 (section 3.4). The size is read from the key OpenSSL loaded, so PEM strings, key objects, X.509 certificates and keys from JWK::parseKeySet() or CachedKeySet are covered. Not changed: EdDSA (fixed key size), keys of the required size, the entropy of an HMAC secret, an EC key on a larger curve than the algorithm names. google/auth 1.44.0 and google/apiclient 2.19.4 keep working with 2048-bit keys (service account assertion, self-signed token, ID token verification); a weak verification key raises DomainException in Google\\Auth\\AccessToken::verify() and makes Google\\AccessToken\\Verify::verifyIdToken() return false. See tests/ThirdParty/PhpJwtKeyLengthTest.php and tests/ThirdParty/PhpJwtGoogleClientsTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "CVE-2026-141398",
+                "aliases": [
+                    "PKSA-f7y1-63y2-26n7",
+                    "GHSA-2v85-79j8-g549"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/nesbot/carbon@2.73.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@2.73.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/nesbot/carbon@v2.73.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@v2.73.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/nesbot-carbon-CVE-2026-141398-iso-format-linear.patch. Backport of the upstream fix (CarbonPHP/carbon c3ce3f3f1a9c, 9d9aa8d50089, MIT) to 2.73.0: isoFormat() and translatedFormat() are linear in the format length in every locale. translatedFormat() takes an escaped character whole, unlike upstream, which cut it after one byte and changed month forms (ru 'j\\в F'). Addition beyond upstream (own work, MIT): getTranslatedFormByRegExp() keeps the match per regexp (at most 16) and the uk weekdays closure the noun case of the last format, so locales with months_regexp/weekdays_regexp (be, ca, el, hr, hy, ka, lt, pl, ru, uk), still quadratic in 3.15.2, no longer rescan the format per month or day name. Output unchanged for valid UTF-8; invalid UTF-8: invalid bytes in the format are copied to the output unchanged and the format characters after them are interpreted, the same on every supported PHP version (bytes on both sides of a dropped escaping backslash or [/] can join into one character); 2.73.0 handled invalid bytes differently per PHP version. In translatedFormat() for uk/uk_UA an invalid byte anywhere in the format gives the weekday (l) the nominative: the uk rule is a /u regexp, which fails on invalid UTF-8 (3.15.2 does the same)."
+        },
+        {
+            "vulnerability": {
+                "name": "CVE-2026-140253",
+                "aliases": [
+                    "PKSA-4m8w-st5d-6d84",
+                    "GHSA-5m4p-gmwq-gpww"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/nesbot/carbon@2.73.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@2.73.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/nesbot/carbon@v2.73.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@v2.73.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/nesbot-carbon-CVE-2026-140253-interval-from-string-linear.patch. Backport of the upstream fix (CarbonPHP/carbon 2405a576007b, MIT) to 2.73.0: CarbonInterval::fromString() and parseFromLocale() are linear in the number of parts."
         }
     ]
 }
