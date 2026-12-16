@@ -5,6 +5,8 @@ pimcore_tag=${1:-v10.6.9}
 otphp_tag=${2:-v10.0.3}
 php_jwt_tag=${3:-v6.11.1}
 carbon_tag=2.73.0
+lcobucci_jwt_tag=4.3.0
+html_to_markdown_tag=4.10.0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fetch() { mkdir -p "$3" && gh api "repos/$1/tarball/$2" | tar xz --strip-components=1 -C "$3"; }
@@ -52,9 +54,13 @@ fetch pimcore/pimcore "$pimcore_tag" "$work/pimcore"
 fetch Spomky-Labs/otphp "$otphp_tag" "$work/otphp"
 fetch googleapis/php-jwt "$php_jwt_tag" "$work/php-jwt"
 fetch CarbonPHP/carbon "$carbon_tag" "$work/carbon"
+fetch lcobucci/jwt "$lcobucci_jwt_tag" "$work/lcobucci-jwt"
+fetch thephpleague/html-to-markdown "$html_to_markdown_tag" "$work/html-to-markdown"
 status=0
 check "$work/pimcore" pimcore/pimcore "pimcore/pimcore $pimcore_tag" || status=1
 check "$work/otphp" spomky-labs/otphp "spomky-labs/otphp $otphp_tag" || status=1
 check "$work/php-jwt" firebase/php-jwt "firebase/php-jwt $php_jwt_tag" || status=1
 check "$work/carbon" nesbot/carbon "nesbot/carbon $carbon_tag" || status=1
+check "$work/lcobucci-jwt" lcobucci/jwt "lcobucci/jwt $lcobucci_jwt_tag" || status=1
+check "$work/html-to-markdown" league/html-to-markdown "league/html-to-markdown $html_to_markdown_tag" || status=1
 exit $status

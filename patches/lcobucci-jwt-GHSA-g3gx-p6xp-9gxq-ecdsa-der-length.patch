@@ -1,0 +1,71 @@
+Advisory: GHSA-g3gx-p6xp-9gxq (PKSA-gxrx-sxdy-684f)
+Package: lcobucci/jwt
+Verified: 4.3.0
+Summary: Ecdsa::verify() threw (hex2bin() warning, then AssertionError or TypeError) instead of returning false for a correctly sized ES256/ES384/ES512 signature whose R or S has 17 or more leading zero bytes, because MultibyteStringConverter::toAsn1() wrote the DER lengths with dechex() without padding them to a full octet. The lengths are now zero-padded, so such a signature becomes valid DER and openssl_verify() rejects it; verify() returns false and Validator::validate() with SignedWith returns false.
+Upstream: https://github.com/lcobucci/jwt commit 4aaf5c98138e88eed10f2bca31081f829e0b996d (merged in 5e82acfd2b5944dd9a43c59690fb3dc3563d1c87, released in 5.6.2), ported literally (4.3.0 lacks the trailing comma in the hex2bin() call)
+Authors: Filippo Tessarotto
+SPDX-License-Identifier: BSD-3-Clause
+
+Copyright (c) 2014, Luís Cobucci
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the {organization} nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git a/src/Signer/Ecdsa/MultibyteStringConverter.php b/src/Signer/Ecdsa/MultibyteStringConverter.php
+index 0fb37c4..a59e697 100644
+--- a/src/Signer/Ecdsa/MultibyteStringConverter.php
++++ b/src/Signer/Ecdsa/MultibyteStringConverter.php
+@@ -60,9 +60,9 @@ final class MultibyteStringConverter implements SignatureConverter
+ 
+         $asn1 = hex2bin(
+             self::ASN1_SEQUENCE
+-            . $lengthPrefix . dechex($totalLength)
+-            . self::ASN1_INTEGER . dechex($lengthR) . $pointR
+-            . self::ASN1_INTEGER . dechex($lengthS) . $pointS
++            . $lengthPrefix . self::encodeLength($totalLength)
++            . self::ASN1_INTEGER . self::encodeLength($lengthR) . $pointR
++            . self::ASN1_INTEGER . self::encodeLength($lengthS) . $pointS
+         );
+         assert(is_string($asn1));
+ 
+@@ -74,6 +74,18 @@ final class MultibyteStringConverter implements SignatureConverter
+         return (int) (mb_strlen($data, '8bit') / self::BYTE_SIZE);
+     }
+ 
++    /**
++     * Encodes a length as hex, ensuring it always uses full octets.
++     *
++     * {@see dechex()} drops the leading zero of a single-digit value (e.g. `1`
++     * instead of `01`), which produces an odd-length hex string that
++     * {@see hex2bin()} rejects. Padding to {@see self::BYTE_SIZE} keeps it even.
++     */
++    private static function encodeLength(int $length): string
++    {
++        return str_pad(dechex($length), self::BYTE_SIZE, '0', STR_PAD_LEFT);
++    }
++
+     private static function preparePositiveInteger(string $data): string
+     {
+         if (mb_substr($data, 0, self::BYTE_SIZE, '8bit') > self::ASN1_BIG_INTEGER_LIMIT) {

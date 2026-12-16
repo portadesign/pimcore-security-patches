@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Portadesign\PimcoreSecurityPatches\Tests\ThirdParty;
+
+final class HtmlToMarkdownPimcoreMailTextTest extends \PHPUnit\Framework\TestCase
+{
+    protected function setUp(): void
+    {
+        if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
+            self::markTestSkipped('league/html-to-markdown is not installed.');
+        }
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function mailBodyProvider(): array
+    {
+        $html = [
+            'headings' => '<h1>Order confirmation</h1><h2>Summary</h2><h3>Details</h3><p>Thank you for your order.</p>',
+            'links' => '<p>See <a href="https://example.com/orders/42?x=1&amp;y=2">your order</a>, <a href="https://example.com">https://example.com</a> or <a href="mailto:info@example.com">info@example.com</a>.</p>',
+            'link with title' => '<p><a href="https://example.com/a" title="Open order">Order</a></p>',
+            'lists' => '<ul><li>First</li><li>Second <strong>bold</strong></li></ul><ol><li>One</li><li>Two<ul><li>Nested</li></ul></li></ol>',
+            'ordered start' => '<ol start="3"><li>Three</li><li>Four</li></ol>',
+            'image' => '<p><img src="https://example.com/logo.png" alt="Company logo"> <img src="/var/assets/a.jpg" alt="Photo" title="A photo"></p>',
+            'table' => '<table border="0" cellpadding="4"><tr><th>Item</th><th>Qty</th></tr><tr><td>Chair</td><td>2</td></tr></table><p>Total: 2</p>',
+            'emphasis and breaks' => '<p><strong>Name:</strong> Alex<br><em>Note:</em> call back<br>Thanks</p>',
+            'layout divs and spans' => '<div class="header"><span style="color:#333">Hello</span> customer</div><div><p>Body text</p></div>',
+            'blockquote and hr' => '<blockquote><p>Quoted reply</p></blockquote><hr><p>Footer</p>',
+            'pre and code' => '<p>Your code: <code>ABC-123</code></p><pre>line 1' . "\n" . 'line 2</pre>',
+            'full mail document' => '<!DOCTYPE html><html><head><title>Mail</title><style>p{color:red}</style></head><body><h1>Hi Alex</h1><p>Your <a href="https://example.com/reset?token=abc">password reset link</a>.</p><ul><li>valid 24 h</li></ul></body></html>'
+        ];
+        $text = [
+            'headings' => 'Order confirmation
+==================
+
+Summary
+-------
+
+### Details
+
+Thank you for your order.',
+            'links' => 'See [your order](https://example.com/orders/42?x=1&y=2), <https://example.com> or <info@example.com>.',
+            'link with title' => '[Order](https://example.com/a "Open order")',
+            'lists' => '- First
+- Second **bold**
+
+1. One
+2. Two
+  - Nested',
+            'ordered start' => '3. Three
+4. Four',
+            'image' => '![Company logo](https://example.com/logo.png) ![Photo](/var/assets/a.jpg "A photo")',
+            'table' => '<table border="0" cellpadding="4"><tr><th>Item</th><th>Qty</th></tr><tr><td>Chair</td><td>2</td></tr></table>
+
+Total: 2',
+            'emphasis and breaks' => '**Name:** Alex  
+*Note:* call back  
+Thanks',
+            'layout divs and spans' => '<div class="header"><span style="color:#333">Hello</span> customer</div><div>Body text
+
+</div>',
+            'blockquote and hr' => '> Quoted reply
+
+- - - - - -
+
+Footer',
+            'pre and code' => 'Your code: `ABC-123`
+
+```
+line 1
+line 2
+```',
+            'full mail document' => '<title>Mail</title><style>p{color:red}</style></head><body>Hi Alex
+=======
+
+Your [password reset link](https://example.com/reset?token=abc).
+
+- valid 24 h',
+];
+
+        $rows = [];
+        foreach ($html as $name => $body) {
+            $rows[$name] = [$body, $text[$name]];
+        }
+
+        return $rows;
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-8m5h-gv5q-jmp5')]
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-r2cp-59h5-vgjj')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('mailBodyProvider')]
+    public function testControlPlainTextMailBodyIsUnchanged(string $html, string $expected): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+        $converter->getConfig()->merge(['ignore_errors' => true]);
+
+        self::assertSame($expected, $converter->convert($html));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('PD-2026-016')]
+    public function testCommentsAroundAMailDocumentStayOutOfThePlainText(): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+        $converter->getConfig()->merge(['ignore_errors' => true]);
+
+        $text = $converter->convert('<!-- Mail template v2 --><!DOCTYPE html><html><head><title>Mail</title></head><body><h1>Hi Alex</h1><p>Text</p></body></html><!-- end -->');
+
+        self::assertSame("<title>Mail</title></head><body>Hi Alex\n=======\n\nText", $text);
+    }
+}
