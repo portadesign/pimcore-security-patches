@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-16T11:10:46Z",
-    "last_updated": "2026-12-16T11:10:46Z",
+    "timestamp": "2026-12-21T09:01:58Z",
+    "last_updated": "2026-12-21T09:01:58Z",
     "version": 8,
     "tooling": "pimcore-security-patches v10.6.6",
     "statements": [
@@ -1270,6 +1270,127 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.2, fixed in 5.2.3). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php: new HtmlConverter(), getConfig()->merge(), convert()) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 5b30085, 28fd4a4, 81f4b80, c218558 (Backticks part), MIT) to 4.10.0: cause 2 (content after a large list item) and cause 4 (processing instructions) reproduce on pristine 4.10.0 and are fixed; causes 1 (backslashes before a code span) and 7 (padded code span with pcre.jit=0) do not exist in 4.10.0 but are introduced by the GHSA-8m5h-gv5q-jmp5 backport and fixed in this patch. Not applicable to 4.10.0: cause 3, 4.10.0 runs no XPath query over root comments (src/HtmlConverter.php convert(), no replaceMisplacedComments(), which arrived in 5.0.2; measured linear; the PD-2026-016 patch adds it in the linear form of 06d274c), causes 5 and 6, 4.10.0 has no TableConverter (src/Environment.php:82-103). See tests/ThirdParty/HtmlToMarkdownLinearTimeTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-q869-8pp7-f9fg",
+                "aliases": [
+                    "PKSA-3zv8-2pry-gmyp"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@5.13.2"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@v5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@v5.13.2"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/scheb-2fa-bundle-GHSA-q869-8pp7-f9fg-shared-context-access-listener.patch. No CVE assigned. Backport of scheb/2fa 2814fc90abb2 (MIT) to 5.13.2: TwoFactorSharedContextCompilerPass adds the TwoFactorAccessListener of the first two_factor firewall of a security context to every stateful firewall of that context without one, so a firewall sharing the context no longer serves the user of a pending TwoFactorToken (getUser(), #[CurrentUser], routes without access_control, GET and POST); PUBLIC_ACCESS and IS_AUTHENTICATED_ANONYMOUSLY paths stay open. Legacy security system and authenticator manager. Pimcore 10.6.9's own firewalls share no context (the pimcore_admin firewall is stateless); the advisory applies to project firewalls with a context key. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-fgvw-q2h6-f5rx",
+                "aliases": [
+                    "PKSA-66bn-x9rg-v8sb"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@5.13.2"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@v5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@v5.13.2"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/scheb-2fa-bundle-GHSA-fgvw-q2h6-f5rx-foreign-firewall-check-path.patch. No CVE assigned. Backport of scheb/2fa 20f400826496 (MIT) to 5.13.2: TwoFactorAuthenticator::authenticate() throws AccessDeniedException for a TwoFactorToken whose firewall (getProviderKey(true)) is not its own, so a code posted to the check_path of another firewall of the same context no longer completes the two-factor process under that firewall's multi_factor, CSRF, login_throttling and user_checker settings. Only the authenticator manager was affected; the legacy security system that Pimcore 10.6.9's admin uses already compares the firewall in TwoFactorListener::authenticate() (Security/Http/Firewall/TwoFactorListener.php:129). pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-mjv9-m7xm-x45p",
+                "aliases": [
+                    "PKSA-t9dw-whwk-frdj"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@5.13.2"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@v5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@v5.13.2"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/scheb-2fa-bundle-GHSA-mjv9-m7xm-x45p-throttling-identifier.patch. No CVE assigned. Backport of scheb/2fa 01e93fb46769 (MIT) to 5.13.2: TwoFactorAuthenticator::authenticate() adds a UserBadge whose identifier is an HMAC (sha256, keyed with container.build_hash) of the user identifier and, with multi_factor, of the current provider. 5.13.2 created the passport without a UserBadge, so login_throttling did not count wrong two-factor codes at all (worse than the advisory's reset); now they count against max_attempts in a limit that neither a password login nor a completed provider resets. Only the authenticator manager with login_throttling was affected; the legacy security system has no login_throttling. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-jm6h-r9jq-p4xp",
+                "aliases": [
+                    "PKSA-3462-pk9s-nfyv"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@5.13.2"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@v5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@v5.13.2"
+                    }
+                }
+            ],
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_present",
+            "impact_statement": "scheb/2fa-bundle 5.13.2 has no two-factor code reuse protection: CheckTwoFactorCodeReuseListener and the code_reuse_cache option do not exist (no match for CodeReuse or code_reuse in the package; DependencyInjection/Configuration.php defines no such node), so there is no cache key to bypass. The GitHub advisory lists the affected range as >=7.10.0 <7.17.0 and >=8.0.0 <8.10.0; the Packagist feed also flags 5.x."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-mm2v-6mcw-h2p4",
+                "aliases": [
+                    "PKSA-h4jw-3vfp-6m6r"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@5.13.2"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/scheb/2fa-bundle@v5.13.2",
+                    "identifiers": {
+                        "purl": "pkg:composer/scheb/2fa-bundle@v5.13.2"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/scheb-2fa-bundle-GHSA-mm2v-6mcw-h2p4-is-authenticated-voter.patch. No CVE assigned. Backport of scheb/2fa bccf56321ded (MIT) to 5.13.2: TwoFactorAwareAuthenticatedVoter decorates security.access.authenticated_voter and denies IS_AUTHENTICATED for a TwoFactorToken (access_control roles IS_AUTHENTICATED, allow_if is_authenticated(), isGranted('IS_AUTHENTICATED')); other attributes go to the decorated voter, IS_AUTHENTICATED_FULLY, IS_AUTHENTICATED_REMEMBERED and roles were not affected. Legacy security system and authenticator manager. Pimcore 10.6.9's admin access_control uses ROLE_PIMCORE_USER and IS_AUTHENTICATED_2FA_IN_PROGRESS, not IS_AUTHENTICATED; project rules may. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
         }
     ]
 }

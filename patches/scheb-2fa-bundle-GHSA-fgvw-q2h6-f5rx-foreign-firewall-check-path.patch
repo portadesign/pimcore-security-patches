@@ -1,0 +1,45 @@
+Advisory: GHSA-fgvw-q2h6-f5rx (PKSA-66bn-x9rg-v8sb, no CVE)
+Package: scheb/2fa-bundle
+Verified: 5.13.2
+Summary: With the authenticator manager, TwoFactorAuthenticator::authenticate() accepted the TwoFactorToken of another firewall of the same security context, so a code posted to that firewall's check_path completed the two-factor process with its multi_factor, CSRF, login_throttling and user_checker settings instead of the originating firewall's. authenticate() now throws AccessDeniedException when the token's firewall (getProviderKey(true)) is not the authenticator's. The legacy security system (Pimcore 10 admin) was not affected: TwoFactorListener::authenticate() already compares the firewall name.
+Upstream: https://github.com/scheb/2fa commit 20f40082649663cc5eec405229c538d138980447 (released in 7.17.0), minimally adapted: 5.13.2 has no TwoFactorTokenInterface::getFirewallName(), the check uses getProviderKey(true) like the rest of 5.13.2
+Authors: Christian Scheb
+SPDX-License-Identifier: MIT
+
+Copyright (c) 2024 Christian Scheb
+
+Copyright (c) 2024 Christian Scheb
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/Security/Http/Authenticator/TwoFactorAuthenticator.php b/Security/Http/Authenticator/TwoFactorAuthenticator.php
+index 45d6b5e..f74032a 100644
+--- a/Security/Http/Authenticator/TwoFactorAuthenticator.php
++++ b/Security/Http/Authenticator/TwoFactorAuthenticator.php
+@@ -109,6 +109,12 @@ class TwoFactorAuthenticator implements AuthenticatorInterface, InteractiveAuthe
+             throw new AccessDeniedException('User is not in a two-factor authentication process.');
+         }
+ 
++        if ($currentToken->getProviderKey(true) !== $this->twoFactorFirewallConfig->getFirewallName()) {
++            // Firewalls sharing a security context see each other's token. The two-factor process must be completed on
++            // the firewall it was started on, otherwise the wrong firewall's configuration and listeners would apply.
++            throw new AccessDeniedException('User is in a two-factor authentication process of a different firewall.');
++        }
++
+         $this->dispatchTwoFactorAuthenticationEvent(TwoFactorAuthenticationEvents::ATTEMPT, $request, $currentToken);
+ 
+         $credentials = new TwoFactorCodeCredentials($this->twoFactorFirewallConfig->getAuthCodeFromRequest($request));

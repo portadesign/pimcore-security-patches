@@ -28,6 +28,7 @@
         "nesbot/carbon": "<2.73.0 || >2.73.0",
         "phpoffice/phpspreadsheet": "<1.30.7",
         "pimcore/pimcore": "<10.6.9 || >=10.7",
+        "scheb/2fa-bundle": "<5.13.2 || >5.13.2",
         "spomky-labs/otphp": "<10.0.3 || >10.0.3",
         "twig/twig": "<3.27.0"
     },
@@ -353,6 +354,28 @@
                     "description": "PD-2026-016: comments and processing instructions outside <html> moved into <body>, so sanitize() no longer decodes them into live HTML (hardening, no public advisory; backport of thephpleague/html-to-markdown, MIT)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.6/patches/html-to-markdown-PD-2026-016-root-comments.patch",
                     "sha256": "bff5e95fcd32689347879d2365521cd102d2568bd1913c9b98364a97ead92b77"
+                }
+            ],
+            "scheb/2fa-bundle": [
+                {
+                    "description": "GHSA-q869-8pp7-f9fg: firewalls sharing a security context with a two_factor firewall get its access listener (backport of scheb/2fa 2814fc90abb2, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.6/patches/scheb-2fa-bundle-GHSA-q869-8pp7-f9fg-shared-context-access-listener.patch",
+                    "sha256": "c2701524138c169bcc4294b285ec9c540585d06df664dc34cf4cf392af914d7b"
+                },
+                {
+                    "description": "GHSA-fgvw-q2h6-f5rx: TwoFactorAuthenticator rejects the TwoFactorToken of another firewall (backport of scheb/2fa 20f400826496, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.6/patches/scheb-2fa-bundle-GHSA-fgvw-q2h6-f5rx-foreign-firewall-check-path.patch",
+                    "sha256": "117d594350374102ad24c323587df6c63ed0ac19e7c560d7e049862db9e40ba4"
+                },
+                {
+                    "description": "GHSA-mjv9-m7xm-x45p: two-factor codes throttled under an identifier of their own that a password login does not reset (backport of scheb/2fa 01e93fb46769, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.6/patches/scheb-2fa-bundle-GHSA-mjv9-m7xm-x45p-throttling-identifier.patch",
+                    "sha256": "2f733fbf80e63e6075f559eed1c3031cd0a28ae1bb1fe45151cbef5b1cd8dad9"
+                },
+                {
+                    "description": "GHSA-mm2v-6mcw-h2p4: IS_AUTHENTICATED denied while two-factor authentication is in progress (backport of scheb/2fa bccf56321ded, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.6/patches/scheb-2fa-bundle-GHSA-mm2v-6mcw-h2p4-is-authenticated-voter.patch",
+                    "sha256": "446c5aecafe4dc3a2ebe7e5275e317e188bf9cecce48028777764e356f390278"
                 }
             ]
         },

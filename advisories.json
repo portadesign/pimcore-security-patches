@@ -17,6 +17,9 @@
         ],
         "league/html-to-markdown": [
             "4.10.0"
+        ],
+        "scheb/2fa-bundle": [
+            "5.13.2"
         ]
     },
     "advisories": [
@@ -643,6 +646,56 @@
             "patch": "patches/html-to-markdown-PD-2026-016-root-comments.patch",
             "notes": "Specific to 4.10.0, no advisory covers it: HtmlConverter::convert() converts only the <html> element, so a comment or processing instruction before <html>, before the doctype or after </html> is printed by saveHTML() outside the converted tree and sanitize() entity-decodes it there; <!-- &#45;&#45;&gt;&lt;script&gt;alert(1)&lt;/script&gt; --><p>x</p> yields a live <script> with default options, preserve_comments and strip_tags, on pristine 4.10.0 and after the five GHSA patches. Backport of thephpleague/html-to-markdown replaceMisplacedComments() (1cb1638, released in 5.0.2, moved root comments into <body>; 06d274c, released in 5.2.3, linear walk over the document's child nodes that also moves processing instructions), MIT. The walk is linear (the XPath union of 5.0.2 to 5.2.2 is quadratic, GHSA-4xjf-2r66-5r28 cause 3). See tests/ThirdParty/HtmlToMarkdownInjectionTest.php and HtmlToMarkdownLinearTimeTest.php.",
             "reason": "PD-2026-016: no public advisory; league/html-to-markdown 4.10.0 moves comments and processing instructions outside <html> into <body>, so sanitize() no longer entity-decodes them into live HTML, Portadesign hardening, not listed in the VEX"
+        },
+        {
+            "cve": "GHSA-q869-8pp7-f9fg",
+            "ghsa": "GHSA-q869-8pp7-f9fg",
+            "pksa": "PKSA-3zv8-2pry-gmyp",
+            "status": "fixed",
+            "package": "scheb/2fa-bundle",
+            "patch": "patches/scheb-2fa-bundle-GHSA-q869-8pp7-f9fg-shared-context-access-listener.patch",
+            "reason": "GHSA-q869-8pp7-f9fg fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned. Backport of scheb/2fa 2814fc90abb2 (MIT) to 5.13.2: TwoFactorSharedContextCompilerPass adds the TwoFactorAccessListener of the first two_factor firewall of a security context to every stateful firewall of that context without one, so a firewall sharing the context no longer serves the user of a pending TwoFactorToken (getUser(), #[CurrentUser], routes without access_control, GET and POST); PUBLIC_ACCESS and IS_AUTHENTICATED_ANONYMOUSLY paths stay open. Legacy security system and authenticator manager. Pimcore 10.6.9's own firewalls share no context (the pimcore_admin firewall is stateless); the advisory applies to project firewalls with a context key. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "cve": "GHSA-fgvw-q2h6-f5rx",
+            "ghsa": "GHSA-fgvw-q2h6-f5rx",
+            "pksa": "PKSA-66bn-x9rg-v8sb",
+            "status": "fixed",
+            "package": "scheb/2fa-bundle",
+            "patch": "patches/scheb-2fa-bundle-GHSA-fgvw-q2h6-f5rx-foreign-firewall-check-path.patch",
+            "reason": "GHSA-fgvw-q2h6-f5rx fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned. Backport of scheb/2fa 20f400826496 (MIT) to 5.13.2: TwoFactorAuthenticator::authenticate() throws AccessDeniedException for a TwoFactorToken whose firewall (getProviderKey(true)) is not its own, so a code posted to the check_path of another firewall of the same context no longer completes the two-factor process under that firewall's multi_factor, CSRF, login_throttling and user_checker settings. Only the authenticator manager was affected; the legacy security system that Pimcore 10.6.9's admin uses already compares the firewall in TwoFactorListener::authenticate() (Security/Http/Firewall/TwoFactorListener.php:129). pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "cve": "GHSA-mjv9-m7xm-x45p",
+            "ghsa": "GHSA-mjv9-m7xm-x45p",
+            "pksa": "PKSA-t9dw-whwk-frdj",
+            "status": "fixed",
+            "package": "scheb/2fa-bundle",
+            "patch": "patches/scheb-2fa-bundle-GHSA-mjv9-m7xm-x45p-throttling-identifier.patch",
+            "reason": "GHSA-mjv9-m7xm-x45p fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned. Backport of scheb/2fa 01e93fb46769 (MIT) to 5.13.2: TwoFactorAuthenticator::authenticate() adds a UserBadge whose identifier is an HMAC (sha256, keyed with container.build_hash) of the user identifier and, with multi_factor, of the current provider. 5.13.2 created the passport without a UserBadge, so login_throttling did not count wrong two-factor codes at all (worse than the advisory's reset); now they count against max_attempts in a limit that neither a password login nor a completed provider resets. Only the authenticator manager with login_throttling was affected; the legacy security system has no login_throttling. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "cve": "GHSA-jm6h-r9jq-p4xp",
+            "ghsa": "GHSA-jm6h-r9jq-p4xp",
+            "pksa": "PKSA-3462-pk9s-nfyv",
+            "status": "not_affected",
+            "package": "scheb/2fa-bundle",
+            "justification": "vulnerable_code_not_present",
+            "impact": "scheb/2fa-bundle 5.13.2 has no two-factor code reuse protection: CheckTwoFactorCodeReuseListener and the code_reuse_cache option do not exist (no match for CodeReuse or code_reuse in the package; DependencyInjection/Configuration.php defines no such node), so there is no cache key to bypass. The GitHub advisory lists the affected range as >=7.10.0 <7.17.0 and >=8.0.0 <8.10.0; the Packagist feed also flags 5.x.",
+            "reason": "GHSA-jm6h-r9jq-p4xp not affected: scheb/2fa-bundle 5.13.2 has no code reuse protection"
+        },
+        {
+            "cve": "GHSA-mm2v-6mcw-h2p4",
+            "ghsa": "GHSA-mm2v-6mcw-h2p4",
+            "pksa": "PKSA-h4jw-3vfp-6m6r",
+            "status": "fixed",
+            "package": "scheb/2fa-bundle",
+            "patch": "patches/scheb-2fa-bundle-GHSA-mm2v-6mcw-h2p4-is-authenticated-voter.patch",
+            "reason": "GHSA-mm2v-6mcw-h2p4 fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned. Backport of scheb/2fa bccf56321ded (MIT) to 5.13.2: TwoFactorAwareAuthenticatedVoter decorates security.access.authenticated_voter and denies IS_AUTHENTICATED for a TwoFactorToken (access_control roles IS_AUTHENTICATED, allow_if is_authenticated(), isGranted('IS_AUTHENTICATED')); other attributes go to the decorated voter, IS_AUTHENTICATED_FULLY, IS_AUTHENTICATED_REMEMBERED and roles were not affected. Legacy security system and authenticator manager. Pimcore 10.6.9's admin access_control uses ROLE_PIMCORE_USER and IS_AUTHENTICATED_2FA_IN_PROGRESS, not IS_AUTHENTICATED; project rules may. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
         }
     ]
 }
