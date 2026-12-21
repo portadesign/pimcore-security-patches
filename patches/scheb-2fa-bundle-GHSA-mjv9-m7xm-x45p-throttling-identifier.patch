@@ -1,0 +1,125 @@
+Advisory: GHSA-mjv9-m7xm-x45p (PKSA-t9dw-whwk-frdj, no CVE)
+Package: scheb/2fa-bundle
+Verified: 5.13.2
+Summary: With the authenticator manager and login_throttling, 5.13.2 created the two-factor passport without a UserBadge, so Symfony's LoginThrottlingListener did not count wrong two-factor codes at all, and a password login reset the shared limit. TwoFactorAuthenticator::authenticate() now adds a UserBadge whose identifier is an HMAC (sha256, keyed with container.build_hash) of the user identifier, and with multi_factor of the current provider, so wrong codes count against max_attempts in a limit of their own that neither a password login nor a completed provider resets. The legacy security system (Pimcore 10 admin) has no login_throttling and is not affected.
+Upstream: https://github.com/scheb/2fa commit 01e93fb4676943324b561d05485818b9b88d6945 (released in 7.17.0), minimally adapted: 5.13.2 uses TwoFactorPassport, which gets the UserBadge as an extra badge, the loader is a static closure (PHP 7.2), and the secret is appended to the authenticator definition in TwoFactorFactory::createAuthenticatorService() because 5.13.2 configures its services in XML, which cannot express a runtime parameter
+Authors: Christian Scheb
+SPDX-License-Identifier: MIT
+
+Copyright (c) 2024 Christian Scheb
+
+Copyright (c) 2024 Christian Scheb
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/DependencyInjection/Factory/Security/TwoFactorFactory.php b/DependencyInjection/Factory/Security/TwoFactorFactory.php
+index d8e212c..53b82e9 100644
+--- a/DependencyInjection/Factory/Security/TwoFactorFactory.php
++++ b/DependencyInjection/Factory/Security/TwoFactorFactory.php
+@@ -9,6 +9,7 @@ use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+ use Symfony\Component\Config\Definition\Builder\NodeDefinition;
+ use Symfony\Component\DependencyInjection\ChildDefinition;
+ use Symfony\Component\DependencyInjection\ContainerBuilder;
++use Symfony\Component\DependencyInjection\Parameter;
+ use Symfony\Component\DependencyInjection\Reference;
+ use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
+ 
+@@ -174,7 +175,9 @@ class TwoFactorFactory implements SecurityFactoryInterface, FirewallListenerFact
+             ->replaceArgument(0, new Reference($twoFactorFirewallConfigId))
+             ->replaceArgument(2, new Reference($successHandlerId))
+             ->replaceArgument(3, new Reference($failureHandlerId))
+-            ->replaceArgument(4, new Reference($authRequiredHandlerId));
++            ->replaceArgument(4, new Reference($authRequiredHandlerId))
++            // Zero-config secret; Parameter() since it only exists at runtime
++            ->addArgument(new Parameter('container.build_hash'));
+ 
+         return $authenticatorId;
+     }
+diff --git a/Security/Http/Authenticator/TwoFactorAuthenticator.php b/Security/Http/Authenticator/TwoFactorAuthenticator.php
+index f74032a..4c1f46f 100644
+--- a/Security/Http/Authenticator/TwoFactorAuthenticator.php
++++ b/Security/Http/Authenticator/TwoFactorAuthenticator.php
+@@ -27,6 +27,7 @@ use Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface;
+ use Symfony\Component\Security\Http\Authenticator\InteractiveAuthenticatorInterface;
+ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\CsrfTokenBadge;
+ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
++use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+ use Symfony\Component\Security\Http\Authenticator\Passport\PassportInterface;
+ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+ 
+@@ -72,6 +73,11 @@ class TwoFactorAuthenticator implements AuthenticatorInterface, InteractiveAuthe
+      */
+     private $logger;
+ 
++    /**
++     * @var string
++     */
++    private $throttlingSecret;
++
+     public function __construct(
+         TwoFactorFirewallConfig $twoFactorFirewallConfig,
+         TokenStorageInterface $tokenStorage,
+@@ -79,7 +85,8 @@ class TwoFactorAuthenticator implements AuthenticatorInterface, InteractiveAuthe
+         AuthenticationFailureHandlerInterface $failureHandler,
+         AuthenticationRequiredHandlerInterface $authenticationRequiredHandler,
+         EventDispatcherInterface $eventDispatcher,
+-        ?LoggerInterface $logger = null
++        ?LoggerInterface $logger = null,
++        string $throttlingSecret = ''
+     ) {
+         $this->twoFactorFirewallConfig = $twoFactorFirewallConfig;
+         $this->tokenStorage = $tokenStorage;
+@@ -88,6 +95,7 @@ class TwoFactorAuthenticator implements AuthenticatorInterface, InteractiveAuthe
+         $this->authenticationRequiredHandler = $authenticationRequiredHandler;
+         $this->eventDispatcher = $eventDispatcher;
+         $this->logger = $logger ?? new NullLogger();
++        $this->throttlingSecret = $throttlingSecret;
+     }
+ 
+     public function supports(Request $request): ?bool
+@@ -118,7 +126,10 @@ class TwoFactorAuthenticator implements AuthenticatorInterface, InteractiveAuthe
+         $this->dispatchTwoFactorAuthenticationEvent(TwoFactorAuthenticationEvents::ATTEMPT, $request, $currentToken);
+ 
+         $credentials = new TwoFactorCodeCredentials($this->twoFactorFirewallConfig->getAuthCodeFromRequest($request));
+-        $passport = new TwoFactorPassport($currentToken, $credentials, []);
++        $userLoader = static function () use ($currentToken) {
++            return $currentToken->getUser();
++        };
++        $passport = new TwoFactorPassport($currentToken, $credentials, [new UserBadge($this->getThrottlingIdentifier($currentToken), $userLoader)]);
+         if ($currentToken->hasAttribute(TwoFactorTokenInterface::ATTRIBUTE_NAME_USE_REMEMBER_ME)) {
+             $rememberMeBadge = new RememberMeBadge();
+             $rememberMeBadge->enable();
+@@ -141,6 +152,19 @@ class TwoFactorAuthenticator implements AuthenticatorInterface, InteractiveAuthe
+         return $passport;
+     }
+ 
++    /**
++     * Login throttling counts the attempts by the identifier of the user badge and resets that count on every successful
++     * login, which the first factor is as well. The two-factor codes need a count which only a valid code resets. With
++     * multi-factor authentication there is one count per provider, since completing a provider is a successful login, too.
++     */
++    private function getThrottlingIdentifier(TwoFactorTokenInterface $token): string
++    {
++        $provider = $this->twoFactorFirewallConfig->isMultiFactor() ? (string) $token->getCurrentTwoFactorProvider() : '';
++
++        // Hashed with a secret, so no user can have it as their identifier and reset the count by logging in
++        return hash_hmac('sha256', $provider."\0".$token->getUserIdentifier(), $this->throttlingSecret);
++    }
++
+     private function shouldSetTrustedDevice(Request $request, TwoFactorPassport $passport): bool
+     {
+         return $this->twoFactorFirewallConfig->hasTrustedDeviceParameterInRequest($request)

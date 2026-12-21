@@ -1,0 +1,111 @@
+Advisory: GHSA-mm2v-6mcw-h2p4 (PKSA-h4jw-3vfp-6m6r, no CVE)
+Package: scheb/2fa-bundle
+Verified: 5.13.2
+Summary: AuthenticationTrustResolver::isAuthenticated() returns true for the pending TwoFactorToken (Symfony's ContextListener needs that to keep it in the session), so Symfony's AuthenticatedVoter granted IS_AUTHENTICATED before the second factor: access_control roles IS_AUTHENTICATED, allow_if is_authenticated() and isGranted('IS_AUTHENTICATED') let the user in. The new TwoFactorAwareAuthenticatedVoter decorates security.access.authenticated_voter and denies IS_AUTHENTICATED for a TwoFactorToken; other attributes go to the decorated voter. IS_AUTHENTICATED_FULLY, IS_AUTHENTICATED_REMEMBERED and roles were not affected. Legacy security system and authenticator manager.
+Upstream: https://github.com/scheb/2fa commit bccf56321ded6b935e8f1da9533abe14fcf08135 (released in 7.17.0), minimally adapted: Symfony 5.4's VoterInterface::vote() has no Vote argument, so the reasons are dropped; the voter implements VoterInterface instead of CacheableVoterInterface (5.13.2 also supports Symfony 4.4, which lacks it) and names IS_AUTHENTICATED as a string (AuthenticatedVoter::IS_AUTHENTICATED is new in Symfony 5.4)
+Authors: Christian Scheb
+SPDX-License-Identifier: MIT
+
+Copyright (c) 2024 Christian Scheb
+
+Copyright (c) 2024 Christian Scheb
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/Resources/config/security.xml b/Resources/config/security.xml
+index 06739c1..ae716c1 100644
+--- a/Resources/config/security.xml
++++ b/Resources/config/security.xml
+@@ -20,6 +20,10 @@
+ 			<argument type="service" id="scheb_two_factor.security.authentication.trust_resolver.inner" />
+ 		</service>
+ 
++		<service id="scheb_two_factor.security.access.two_factor_aware_authenticated_voter" class="Scheb\TwoFactorBundle\Security\Authorization\Voter\TwoFactorAwareAuthenticatedVoter" decorates="security.access.authenticated_voter">
++			<argument type="service" id="scheb_two_factor.security.access.two_factor_aware_authenticated_voter.inner" />
++		</service>
++
+ 		<service id="scheb_two_factor.security.access.authenticated_voter" class="Scheb\TwoFactorBundle\Security\Authorization\Voter\TwoFactorInProgressVoter">
+ 			<tag name="security.voter" priority="249" />
+ 		</service>
+diff --git a/Security/Authorization/Voter/TwoFactorAwareAuthenticatedVoter.php b/Security/Authorization/Voter/TwoFactorAwareAuthenticatedVoter.php
+new file mode 100644
+index 0000000..aeecfda
+--- /dev/null
++++ b/Security/Authorization/Voter/TwoFactorAwareAuthenticatedVoter.php
+@@ -0,0 +1,62 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Scheb\TwoFactorBundle\Security\Authorization\Voter;
++
++use Scheb\TwoFactorBundle\Security\Authentication\Token\TwoFactorTokenInterface;
++use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
++use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
++
++/**
++ * Decorates Symfony's AuthenticatedVoter, to make sure a user in the "2fa in progress" phase is not granted
++ * IS_AUTHENTICATED. The trust resolver has to keep considering such a token "authenticated", otherwise it would not be
++ * persisted in the session, so the attribute is denied on the voter level.
++ *
++ * @final
++ */
++class TwoFactorAwareAuthenticatedVoter implements VoterInterface
++{
++    public const IS_AUTHENTICATED = 'IS_AUTHENTICATED';
++
++    /**
++     * @var VoterInterface
++     */
++    private $decoratedVoter;
++
++    public function __construct(VoterInterface $decoratedVoter)
++    {
++        $this->decoratedVoter = $decoratedVoter;
++    }
++
++    /**
++     * {@inheritDoc}
++     */
++    public function vote(TokenInterface $token, $subject, array $attributes): int
++    {
++        if (!$token instanceof TwoFactorTokenInterface || !\in_array(self::IS_AUTHENTICATED, $attributes, true)) {
++            return $this->decoratedVoter->vote($token, $subject, $attributes);
++        }
++
++        $otherAttributes = [];
++        foreach ($attributes as $attribute) {
++            if (self::IS_AUTHENTICATED === $attribute) {
++                continue;
++            }
++
++            $otherAttributes[] = $attribute;
++        }
++
++        if (0 === \count($otherAttributes)) {
++            return VoterInterface::ACCESS_DENIED;
++        }
++
++        $result = $this->decoratedVoter->vote($token, $subject, $otherAttributes);
++        if (VoterInterface::ACCESS_ABSTAIN === $result) {
++            // IS_AUTHENTICATED is a supported attribute and it was not granted, so the voter must not abstain
++            return VoterInterface::ACCESS_DENIED;
++        }
++
++        return $result;
++    }
++}
