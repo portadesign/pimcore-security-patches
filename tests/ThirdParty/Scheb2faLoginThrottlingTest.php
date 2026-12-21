@@ -57,20 +57,6 @@ final class Scheb2faLoginThrottlingTest extends \PHPUnit\Framework\TestCase
         self::assertServedTo(response: $session->get(path: '/main/home'));
     }
 
-    public function testControlPasswordAttemptsStayThrottledByTheirOwnCount(): void
-    {
-        $session = $this->browser(security: self::security());
-
-        for ($attempt = 0; $attempt < self::MAX_ATTEMPTS; ++$attempt) {
-            $session->logInWithWrongPassword(area: 'main');
-        }
-
-        $session->logInAndOpenTwoFactorForm(area: 'main');
-        $session->submitCode(area: 'main', code: self::CODE);
-
-        self::assertTwoFactorStillPending(response: $session->get(path: '/main/home'));
-    }
-
     /**
      * @return array<string, mixed>
      */

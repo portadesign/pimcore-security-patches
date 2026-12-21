@@ -36,9 +36,9 @@ final class Scheb2faKernel extends \Symfony\Component\HttpKernel\Kernel
      *
      * @return array<string, mixed>
      */
-    public static function firewall(string $area, bool $authenticatorManager, ?array $twoFactor, string $context = 'shared', bool $formLogin = true): array
+    public static function firewall(string $area, bool $authenticatorManager, ?array $twoFactor, bool $formLogin = true): array
     {
-        $firewall = ['pattern' => '^/' . $area . '/', 'provider' => 'users', 'context' => $context];
+        $firewall = ['pattern' => '^/' . $area . '/', 'provider' => 'users', 'context' => 'shared', 'logout' => ['path' => '/' . $area . '/logout']];
 
         if ($authenticatorManager) {
             $firewall['lazy'] = true;
@@ -143,7 +143,6 @@ final class Scheb2faKernel extends \Symfony\Component\HttpKernel\Kernel
             $routes->add($area . '_home', '/' . $area . '/home')->controller([Scheb2faController::class, 'whoami']);
             $routes->add($area . '_whoami', '/' . $area . '/whoami')->controller([Scheb2faController::class, 'whoami']);
             $routes->add($area . '_authenticated', '/' . $area . '/authenticated')->controller([Scheb2faController::class, 'whoami']);
-            $routes->add($area . '_expression', '/' . $area . '/expression')->controller([Scheb2faController::class, 'whoami']);
             $routes->add($area . '_is_granted', '/' . $area . '/is-granted')->controller([Scheb2faController::class, 'isAuthenticated']);
         }
     }
