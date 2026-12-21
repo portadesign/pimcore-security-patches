@@ -42,7 +42,8 @@ trait Scheb2faBrowser
 
     private static function assertTwoFactorStillPending(\Symfony\Component\HttpFoundation\Response $response): void
     {
-        self::assertNotSame(Scheb2faKernel::USER, $response->getContent(), 'The user was served while two-factor authentication was in progress.');
+        self::assertSame(302, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('http://localhost/main/2fa', $response->headers->get('Location'));
     }
 
     private static function assertServedTo(\Symfony\Component\HttpFoundation\Response $response, string $content = Scheb2faKernel::USER): void

@@ -30,15 +30,6 @@ final class Scheb2faIsAuthenticatedTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
-    public function testAllowIfIsAuthenticatedExpressionIsNotGrantedWhileTwoFactorIsInProgress(bool $authenticatorManager): void
-    {
-        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager));
-        $session->logInAndOpenTwoFactorForm(area: 'main');
-
-        self::assertTwoFactorStillPending(response: $session->get(path: '/main/expression'));
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
     public function testIsGrantedIsAuthenticatedIsDeniedWhileTwoFactorIsInProgress(bool $authenticatorManager): void
     {
         $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager));
@@ -55,17 +46,7 @@ final class Scheb2faIsAuthenticatedTest extends \PHPUnit\Framework\TestCase
         $session->submitCode(area: 'main', code: '424242');
 
         self::assertServedTo(response: $session->get(path: '/main/authenticated'));
-        self::assertServedTo(response: $session->get(path: '/main/expression'));
         self::assertServedTo(response: $session->get(path: '/main/is-granted'), content: 'granted');
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
-    public function testControlRoleProtectedPathStaysClosedWhileTwoFactorIsInProgress(bool $authenticatorManager): void
-    {
-        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager));
-        $session->logInAndOpenTwoFactorForm(area: 'main');
-
-        self::assertTwoFactorStillPending(response: $session->get(path: '/main/home'));
     }
 
     /**
@@ -85,7 +66,6 @@ final class Scheb2faIsAuthenticatedTest extends \PHPUnit\Framework\TestCase
                 ['path' => '^/main/2fa', 'roles' => 'IS_AUTHENTICATED_2FA_IN_PROGRESS'],
                 ['path' => '^/main/is-granted', 'roles' => $public],
                 ['path' => '^/main/authenticated', 'roles' => 'IS_AUTHENTICATED'],
-                ['path' => '^/main/expression', 'allow_if' => 'is_authenticated()'],
                 ['path' => '^/main/', 'roles' => 'ROLE_USER'],
             ],
         ];

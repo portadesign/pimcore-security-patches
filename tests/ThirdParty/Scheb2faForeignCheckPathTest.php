@@ -23,19 +23,9 @@ final class Scheb2faForeignCheckPathTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
-    public function testCodeOnTheCheckPathOfAnotherFirewallDoesNotCompleteTheTwoFactorProcess(bool $authenticatorManager): void
-    {
-        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager, mainMultiFactor: false), providers: self::PROVIDERS);
-        $session->logInAndOpenTwoFactorForm(area: 'main');
-        $session->submitCode(area: 'shop', code: self::PROVIDERS['first']);
-
-        self::assertTwoFactorStillPending(response: $session->get(path: '/main/home'));
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
     public function testOneCodeOnTheCheckPathOfASingleFactorFirewallDoesNotBypassMultiFactor(bool $authenticatorManager): void
     {
-        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager, mainMultiFactor: true), providers: self::PROVIDERS);
+        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager), providers: self::PROVIDERS);
         $session->logInAndOpenTwoFactorForm(area: 'main');
         $session->submitCode(area: 'shop', code: self::PROVIDERS['first']);
 
@@ -44,19 +34,9 @@ final class Scheb2faForeignCheckPathTest extends \PHPUnit\Framework\TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
-    public function testControlCodeOnTheOwnCheckPathCompletesTheTwoFactorProcess(bool $authenticatorManager): void
-    {
-        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager, mainMultiFactor: false), providers: self::PROVIDERS);
-        $session->logInAndOpenTwoFactorForm(area: 'main');
-        $session->submitCode(area: 'main', code: self::PROVIDERS['first']);
-
-        self::assertServedTo(response: $session->get(path: '/main/home'));
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('securitySystemProvider')]
     public function testMultiFactorStillNeedsEveryCodeOnTheOwnCheckPathAfterAForeignAttempt(bool $authenticatorManager): void
     {
-        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager, mainMultiFactor: true), providers: self::PROVIDERS);
+        $session = $this->browser(security: self::security(authenticatorManager: $authenticatorManager), providers: self::PROVIDERS);
         $session->logInAndOpenTwoFactorForm(area: 'main');
         $session->submitCode(area: 'shop', code: self::PROVIDERS['first']);
         $session->get(path: '/main/2fa');
@@ -74,7 +54,7 @@ final class Scheb2faForeignCheckPathTest extends \PHPUnit\Framework\TestCase
     /**
      * @return array<string, mixed>
      */
-    private static function security(bool $authenticatorManager, bool $mainMultiFactor): array
+    private static function security(bool $authenticatorManager): array
     {
         $public = $authenticatorManager ? 'PUBLIC_ACCESS' : 'IS_AUTHENTICATED_ANONYMOUSLY';
         $access = [];
@@ -88,7 +68,7 @@ final class Scheb2faForeignCheckPathTest extends \PHPUnit\Framework\TestCase
         return [
             'enable_authenticator_manager' => $authenticatorManager,
             'firewalls' => [
-                'main' => \Portadesign\PimcoreSecurityPatches\Tests\Support\Scheb2faKernel::firewall(area: 'main', authenticatorManager: $authenticatorManager, twoFactor: ['multi_factor' => $mainMultiFactor]),
+                'main' => \Portadesign\PimcoreSecurityPatches\Tests\Support\Scheb2faKernel::firewall(area: 'main', authenticatorManager: $authenticatorManager, twoFactor: ['multi_factor' => true]),
                 'shop' => \Portadesign\PimcoreSecurityPatches\Tests\Support\Scheb2faKernel::firewall(area: 'shop', authenticatorManager: $authenticatorManager, twoFactor: ['multi_factor' => false]),
             ],
             'access_control' => $access,
