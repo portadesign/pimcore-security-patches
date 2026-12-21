@@ -1,0 +1,76 @@
+ID: PD-2026-017
+Package: pimcore/data-hub
+Verified: 1.7.5
+Summary: webonyx/graphql-php 15.52 and later declare UnionType::$types and ObjectType::$fields as protected array; the security fixes of graphql-php 15.52.3 to 15.53.2 need such a version. pimcore/data-hub 1.7.5, the last release for Pimcore 10, redeclares them untyped (DocumentType, FieldcollectionType, PimcoreObjectType) or private (DocumentTreeType), which is a compile error that aborts the kernel boot of every project with the bundle. The properties are declared protected array (DocumentTreeType with an empty default, as it fills the map key by key); PimcoreObjectType resets its field map with unset() and rebuilds it when the property is not initialized instead of comparing with null. Works with graphql-php 15.2.3 to 15.51 (private parent properties) as well.
+SPDX-License-Identifier: GPL-3.0-or-later
+
+diff --git a/src/GraphQL/DataObjectType/FieldcollectionType.php b/src/GraphQL/DataObjectType/FieldcollectionType.php
+index 19d0856..73fa63c 100644
+--- a/src/GraphQL/DataObjectType/FieldcollectionType.php
++++ b/src/GraphQL/DataObjectType/FieldcollectionType.php
+@@ -29,7 +29,7 @@ class FieldcollectionType extends UnionType implements ContainerAwareInterface
+     use ContainerAwareTrait;
+     use ServiceTrait;
+ 
+-    protected $types;
++    protected array $types;
+ 
+     /**
+      * @param array $config
+diff --git a/src/GraphQL/DataObjectType/PimcoreObjectType.php b/src/GraphQL/DataObjectType/PimcoreObjectType.php
+index b266676..cfb818d 100644
+--- a/src/GraphQL/DataObjectType/PimcoreObjectType.php
++++ b/src/GraphQL/DataObjectType/PimcoreObjectType.php
+@@ -47,7 +47,7 @@ class PimcoreObjectType extends ObjectType
+ 
+     protected static $skipOperators;
+ 
+-    protected $fields;
++    protected array $fields;
+ 
+     /**
+      * @param string $classId
+@@ -179,7 +179,7 @@ class PimcoreObjectType extends ObjectType
+             }
+         }
+ 
+-        $this->fields = null;
++        unset($this->fields);
+         ksort($fields);
+         $this->config['fields'] = $fields;
+     }
+@@ -317,7 +317,7 @@ class PimcoreObjectType extends ObjectType
+      */
+     public function getFields(): array
+     {
+-        if (null === $this->fields) {
++        if (!isset($this->fields)) {
+             $fields = isset($this->config['fields']) ? $this->config['fields'] : [];
+             $this->fields = FieldDefinition::defineFieldMap($this, $fields);
+         }
+diff --git a/src/GraphQL/DocumentType/DocumentTreeType.php b/src/GraphQL/DocumentType/DocumentTreeType.php
+index 53222db..d09c639 100644
+--- a/src/GraphQL/DocumentType/DocumentTreeType.php
++++ b/src/GraphQL/DocumentType/DocumentTreeType.php
+@@ -31,7 +31,7 @@ class DocumentTreeType extends UnionType implements ContainerAwareInterface
+     use ContainerAwareTrait;
+     use ServiceTrait;
+ 
+-    private $types;
++    protected array $types = [];
+ 
+     private $customTypes = [];
+ 
+diff --git a/src/GraphQL/DocumentType/DocumentType.php b/src/GraphQL/DocumentType/DocumentType.php
+index 71d01be..670e6e6 100644
+--- a/src/GraphQL/DocumentType/DocumentType.php
++++ b/src/GraphQL/DocumentType/DocumentType.php
+@@ -28,7 +28,7 @@ class DocumentType extends UnionType implements ContainerAwareInterface
+     use ContainerAwareTrait;
+     use ServiceTrait;
+ 
+-    protected $types;
++    protected array $types;
+ 
+     /**
+      * @var EmailType
