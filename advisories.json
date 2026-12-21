@@ -20,6 +20,9 @@
         ],
         "scheb/2fa-bundle": [
             "5.13.2"
+        ],
+        "pimcore/data-hub": [
+            "1.7.5"
         ]
     },
     "advisories": [
@@ -696,6 +699,14 @@
             "patch": "patches/scheb-2fa-bundle-GHSA-mm2v-6mcw-h2p4-is-authenticated-voter.patch",
             "reason": "GHSA-mm2v-6mcw-h2p4 fixed by portadesign/pimcore-security-patches",
             "notes": "No CVE assigned. Backport of scheb/2fa bccf56321ded (MIT) to 5.13.2: TwoFactorAwareAuthenticatedVoter decorates security.access.authenticated_voter and denies IS_AUTHENTICATED for a TwoFactorToken (access_control roles IS_AUTHENTICATED, allow_if is_authenticated(), isGranted('IS_AUTHENTICATED')); other attributes go to the decorated voter, IS_AUTHENTICATED_FULLY, IS_AUTHENTICATED_REMEMBERED and roles were not affected. Legacy security system and authenticator manager. Pimcore 10.6.9's admin access_control uses ROLE_PIMCORE_USER and IS_AUTHENTICATED_2FA_IN_PROGRESS, not IS_AUTHENTICATED; project rules may. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "cve": "PD-2026-017",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/data-hub",
+            "patch": "patches/data-hub-PD-2026-017-graphql-php-typed-properties.patch",
+            "notes": "Compatibility, no advisory: webonyx/graphql-php 15.52 and later declare UnionType::$types and ObjectType::$fields as protected array, and the graphql-php security fixes (PKSA-gnzr-v4vv-v569 <15.52.3, PKSA-6wtv-jfvh-h8vh <15.52.5, PKSA-bscj-7gr1-6y9j <15.52.6, PKSA-y19g-qzpp-y38g <15.53.2) need such a version. pimcore/data-hub 1.7.5, the last release that allows Pimcore 10 (1.8.0 and later require pimcore/pimcore ^11.2), redeclares the properties untyped or private, a compile error that aborts the kernel boot. Independent fix: the four GraphQL type classes declare protected array, PimcoreObjectType resets and rebuilds its field map through unset()/isset()."
         }
     ]
 }

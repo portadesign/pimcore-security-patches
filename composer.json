@@ -27,6 +27,7 @@
         "league/html-to-markdown": "<4.10.0 || >4.10.0",
         "nesbot/carbon": "<2.73.0 || >2.73.0",
         "phpoffice/phpspreadsheet": "<1.30.7",
+        "pimcore/data-hub": "<1.7.5 || >1.7.5",
         "pimcore/pimcore": "<10.6.9 || >=10.7",
         "scheb/2fa-bundle": "<5.13.2 || >5.13.2",
         "spomky-labs/otphp": "<10.0.3 || >10.0.3",
@@ -376,6 +377,13 @@
                     "description": "GHSA-mm2v-6mcw-h2p4: IS_AUTHENTICATED denied while two-factor authentication is in progress (backport of scheb/2fa bccf56321ded, MIT)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.7/patches/scheb-2fa-bundle-GHSA-mm2v-6mcw-h2p4-is-authenticated-voter.patch",
                     "sha256": "446c5aecafe4dc3a2ebe7e5275e317e188bf9cecce48028777764e356f390278"
+                }
+            ],
+            "pimcore/data-hub": [
+                {
+                    "description": "PD-2026-017: GraphQL type classes declare UnionType::$types and ObjectType::$fields as protected array, so data-hub 1.7.5 boots with webonyx/graphql-php 15.52+",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.7/patches/data-hub-PD-2026-017-graphql-php-typed-properties.patch",
+                    "sha256": "83ae571ae2a3f069eb56e2749399991fc2696174edc472ac692953940ba91ab0"
                 }
             ]
         },
