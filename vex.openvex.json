@@ -2,10 +2,10 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-21T13:32:19Z",
-    "last_updated": "2026-12-21T13:32:19Z",
-    "version": 10,
-    "tooling": "pimcore-security-patches v10.6.8",
+    "timestamp": "2026-12-23T17:57:34Z",
+    "last_updated": "2026-12-23T17:57:34Z",
+    "version": 11,
+    "tooling": "pimcore-security-patches v10.6.9",
     "statements": [
         {
             "vulnerability": {
@@ -1270,6 +1270,126 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.2, fixed in 5.2.3). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php: new HtmlConverter(), getConfig()->merge(), convert()) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 5b30085, 28fd4a4, 81f4b80, c218558 (Backticks part), MIT) to 4.10.0: cause 2 (content after a large list item) and cause 4 (processing instructions) reproduce on pristine 4.10.0 and are fixed; causes 1 (backslashes before a code span) and 7 (padded code span with pcre.jit=0) do not exist in 4.10.0 but are introduced by the GHSA-8m5h-gv5q-jmp5 backport and fixed in this patch. Not applicable to 4.10.0: cause 3, 4.10.0 runs no XPath query over root comments (src/HtmlConverter.php convert(), no replaceMisplacedComments(), which arrived in 5.0.2; measured linear; the PD-2026-016 patch adds it in the linear form of 06d274c), causes 5 and 6, 4.10.0 has no TableConverter (src/Environment.php:82-103). See tests/ThirdParty/HtmlToMarkdownLinearTimeTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-w6j5-gmf8-8crp",
+                "aliases": [
+                    "PKSA-bfbx-znbs-j59f"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 2.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown ce1b6c3, MIT) to 4.10.0: only the first 32 levels of blockquotes and list items, counted together, get a prefix, deeper contents are kept as blocks. Own addition (MIT): list items past the first level indent by four columns, 4.10.0 added two more per level. See tests/ThirdParty/HtmlToMarkdownOutputSizeTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-qwh3-w46j-mj7q",
+                "aliases": [
+                    "PKSA-2nmk-75b3-17k8"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 684d14f, 2e45dd7, MIT) to 4.10.0: list items after other content in the list and nested ordered lists that cannot interrupt a paragraph get a blank line before them. Own addition (MIT): the lines of an ordered item are indented to the end of its marker; with the two columns of 4.10.0 a <pre> in any <ol> item, <ol><li><pre>&lt;script&gt;..., was live HTML up to v10.6.8 of this package. Own addition (MIT): a rule at the start of a bullet item is output as ___, because marker and dashes made one rule instead of an item. 2e45dd7 also removes the cause of GHSA-gqwm-x323-c48j (>= 5.1.3), absent in 4.10.0 but introduced by the GHSA-8m5h-gv5q-jmp5 backport in v10.6.6. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-rp97-j6m3-6p48",
+                "aliases": [
+                    "PKSA-71cf-w2mj-8kjr"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 4.3.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 62df0d6, MIT) to 4.10.0: runs of three or more tildes in text, and shorter ones that could join one, are output as &#126;. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-92qr-wh4p-255f",
+                "aliases": [
+                    "PKSA-3653-z1jw-vwsm"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 2.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 36a3da8, MIT) to 4.10.0: setext underlines are at most 80 characters. See tests/ThirdParty/HtmlToMarkdownOutputSizeTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-92fw-w3jq-f32r",
+                "aliases": [
+                    "PKSA-689d-97vh-qyyt"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 0ee03fc, MIT) to 4.10.0: doctype and processing instructions are removed before conversion, content after </body> or </html> is moved into the body, comments of a document without a body into <head>, text of stripped <style>/<script> is escaped, code in a second <body> stays code. All six causes reproduce on 4.10.0 and are fixed. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php."
         },
         {
             "vulnerability": {
