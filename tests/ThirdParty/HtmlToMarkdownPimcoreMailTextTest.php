@@ -22,7 +22,7 @@ final class HtmlToMarkdownPimcoreMailTextTest extends \PHPUnit\Framework\TestCas
             'headings' => '<h1>Order confirmation</h1><h2>Summary</h2><h3>Details</h3><p>Thank you for your order.</p>',
             'links' => '<p>See <a href="https://example.com/orders/42?x=1&amp;y=2">your order</a>, <a href="https://example.com">https://example.com</a> or <a href="mailto:info@example.com">info@example.com</a>.</p>',
             'link with title' => '<p><a href="https://example.com/a" title="Open order">Order</a></p>',
-            'lists' => '<ul><li>First</li><li>Second <strong>bold</strong></li></ul><ol><li>One</li><li>Two<ul><li>Nested</li></ul></li></ol>',
+            'lists' => '<ul><li>First</li><li>Second <strong>bold</strong></li></ul><ol><li>One</li><li>Two</li></ol><ul><li>Three<ul><li>Nested</li></ul></li></ul>',
             'ordered start' => '<ol start="3"><li>Three</li><li>Four</li></ol>',
             'image' => '<p><img src="https://example.com/logo.png" alt="Company logo"> <img src="/var/assets/a.jpg" alt="Photo" title="A photo"></p>',
             'table' => '<table border="0" cellpadding="4"><tr><th>Item</th><th>Qty</th></tr><tr><td>Chair</td><td>2</td></tr></table><p>Total: 2</p>',
@@ -49,6 +49,8 @@ Thank you for your order.',
 
 1. One
 2. Two
+
+- Three
   - Nested',
             'ordered start' => '3. Three
 4. Four',
@@ -98,6 +100,22 @@ Your [password reset link](https://example.com/reset?token=abc).
         $converter->getConfig()->merge(['ignore_errors' => true]);
 
         self::assertSame($expected, $converter->convert($html));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
+    public function testListInAnOrderedItemIsIndentedToTheEndOfItsMarker(): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+
+        self::assertSame("1. One\n2. Two\n   - Nested", $converter->convert('<ol><li>One</li><li>Two<ul><li>Nested</li></ul></li></ol>'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
+    public function testRuleAtTheStartOfABulletItemStaysInTheItem(): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+
+        self::assertSame("- ___\n  \n  a\n- b", $converter->convert('<ul><li><hr>a</li><li>b</li></ul>'));
     }
 
     #[\PHPUnit\Framework\Attributes\Group('PD-2026-016')]

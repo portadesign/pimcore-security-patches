@@ -347,14 +347,9 @@
             ],
             "league/html-to-markdown": [
                 {
-                    "description": "GHSA-vc6h-86x6-wcjg, GHSA-8m5h-gv5q-jmp5, GHSA-r2cp-59h5-vgjj, GHSA-h3wg-gqjr-jjmw, GHSA-4xjf-2r66-5r28: preserved tag attributes, <pre>/<code> content and link/image attributes break out into live HTML; quadratic conversion time (one cumulative backport of thephpleague/html-to-markdown, MIT)",
+                    "description": "GHSA-vc6h-86x6-wcjg, GHSA-8m5h-gv5q-jmp5, GHSA-r2cp-59h5-vgjj, GHSA-h3wg-gqjr-jjmw, GHSA-4xjf-2r66-5r28, GHSA-w6j5-gmf8-8crp, GHSA-qwh3-w46j-mj7q, GHSA-rp97-j6m3-6p48, GHSA-92qr-wh4p-255f, GHSA-92fw-w3jq-f32r, PD-2026-016: preserved tag attributes, <pre>/<code> content, link/image attributes, list items, tildes and unconverted parts of the document break out into live HTML; quadratic conversion time and unbounded output of nested elements (one cumulative backport of thephpleague/html-to-markdown, MIT)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.8/patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
                     "sha256": "ed38e39ecfa5bb3d845f296d95c32f919f54a90675cde4c51b0f966a3b4d83fc"
-                },
-                {
-                    "description": "PD-2026-016: comments and processing instructions outside <html> moved into <body>, so sanitize() no longer decodes them into live HTML (hardening, no public advisory; backport of thephpleague/html-to-markdown, MIT)",
-                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.8/patches/html-to-markdown-PD-2026-016-root-comments.patch",
-                    "sha256": "bff5e95fcd32689347879d2365521cd102d2568bd1913c9b98364a97ead92b77"
                 }
             ],
             "scheb/2fa-bundle": [

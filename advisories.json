@@ -642,12 +642,62 @@
             "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.2, fixed in 5.2.3). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php: new HtmlConverter(), getConfig()->merge(), convert()) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 5b30085, 28fd4a4, 81f4b80, c218558 (Backticks part), MIT) to 4.10.0: cause 2 (content after a large list item) and cause 4 (processing instructions) reproduce on pristine 4.10.0 and are fixed; causes 1 (backslashes before a code span) and 7 (padded code span with pcre.jit=0) do not exist in 4.10.0 but are introduced by the GHSA-8m5h-gv5q-jmp5 backport and fixed in this patch. Not applicable to 4.10.0: cause 3, 4.10.0 runs no XPath query over root comments (src/HtmlConverter.php convert(), no replaceMisplacedComments(), which arrived in 5.0.2; measured linear; the PD-2026-016 patch adds it in the linear form of 06d274c), causes 5 and 6, 4.10.0 has no TableConverter (src/Environment.php:82-103). See tests/ThirdParty/HtmlToMarkdownLinearTimeTest.php."
         },
         {
+            "cve": "GHSA-w6j5-gmf8-8crp",
+            "ghsa": "GHSA-w6j5-gmf8-8crp",
+            "pksa": "PKSA-bfbx-znbs-j59f",
+            "status": "fixed",
+            "package": "league/html-to-markdown",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "reason": "GHSA-w6j5-gmf8-8crp fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 2.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown ce1b6c3, MIT) to 4.10.0: only the first 32 levels of blockquotes and list items, counted together, get a prefix, deeper contents are kept as blocks. Own addition (MIT): list items past the first level indent by four columns, 4.10.0 added two more per level. See tests/ThirdParty/HtmlToMarkdownOutputSizeTest.php."
+        },
+        {
+            "cve": "GHSA-qwh3-w46j-mj7q",
+            "ghsa": "GHSA-qwh3-w46j-mj7q",
+            "pksa": "PKSA-2nmk-75b3-17k8",
+            "status": "fixed",
+            "package": "league/html-to-markdown",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "reason": "GHSA-qwh3-w46j-mj7q fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 684d14f, 2e45dd7, MIT) to 4.10.0: list items after other content in the list and nested ordered lists that cannot interrupt a paragraph get a blank line before them. Own addition (MIT): the lines of an ordered item are indented to the end of its marker; with the two columns of 4.10.0 a <pre> in any <ol> item, <ol><li><pre>&lt;script&gt;..., was live HTML up to v10.6.8 of this package. Own addition (MIT): a rule at the start of a bullet item is output as ___, because marker and dashes made one rule instead of an item. 2e45dd7 also removes the cause of GHSA-gqwm-x323-c48j (>= 5.1.3), absent in 4.10.0 but introduced by the GHSA-8m5h-gv5q-jmp5 backport in v10.6.6. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php."
+        },
+        {
+            "cve": "GHSA-rp97-j6m3-6p48",
+            "ghsa": "GHSA-rp97-j6m3-6p48",
+            "pksa": "PKSA-71cf-w2mj-8kjr",
+            "status": "fixed",
+            "package": "league/html-to-markdown",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "reason": "GHSA-rp97-j6m3-6p48 fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 4.3.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 62df0d6, MIT) to 4.10.0: runs of three or more tildes in text, and shorter ones that could join one, are output as &#126;. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php."
+        },
+        {
+            "cve": "GHSA-92qr-wh4p-255f",
+            "ghsa": "GHSA-92qr-wh4p-255f",
+            "pksa": "PKSA-3653-z1jw-vwsm",
+            "status": "fixed",
+            "package": "league/html-to-markdown",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "reason": "GHSA-92qr-wh4p-255f fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 2.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 36a3da8, MIT) to 4.10.0: setext underlines are at most 80 characters. See tests/ThirdParty/HtmlToMarkdownOutputSizeTest.php."
+        },
+        {
+            "cve": "GHSA-92fw-w3jq-f32r",
+            "ghsa": "GHSA-92fw-w3jq-f32r",
+            "pksa": "PKSA-689d-97vh-qyyt",
+            "status": "fixed",
+            "package": "league/html-to-markdown",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "reason": "GHSA-92fw-w3jq-f32r fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned; the GitHub global advisory API returns 404, the text is the repository advisory of thephpleague/html-to-markdown (affected >= 3.0.0, <= 5.2.6, fixed in 5.2.7). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 0ee03fc, MIT) to 4.10.0: doctype and processing instructions are removed before conversion, content after </body> or </html> is moved into the body, comments of a document without a body into <head>, text of stripped <style>/<script> is escaped, code in a second <body> stays code. All six causes reproduce on 4.10.0 and are fixed. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php."
+        },
+        {
             "cve": "PD-2026-016",
             "pksa": null,
             "status": "hardening",
             "package": "league/html-to-markdown",
-            "patch": "patches/html-to-markdown-PD-2026-016-root-comments.patch",
-            "notes": "Specific to 4.10.0, no advisory covers it: HtmlConverter::convert() converts only the <html> element, so a comment or processing instruction before <html>, before the doctype or after </html> is printed by saveHTML() outside the converted tree and sanitize() entity-decodes it there; <!-- &#45;&#45;&gt;&lt;script&gt;alert(1)&lt;/script&gt; --><p>x</p> yields a live <script> with default options, preserve_comments and strip_tags, on pristine 4.10.0 and after the five GHSA patches. Backport of thephpleague/html-to-markdown replaceMisplacedComments() (1cb1638, released in 5.0.2, moved root comments into <body>; 06d274c, released in 5.2.3, linear walk over the document's child nodes that also moves processing instructions), MIT. The walk is linear (the XPath union of 5.0.2 to 5.2.2 is quadratic, GHSA-4xjf-2r66-5r28 cause 3). See tests/ThirdParty/HtmlToMarkdownInjectionTest.php and HtmlToMarkdownLinearTimeTest.php.",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "notes": "Specific to 4.10.0, no advisory covers it: HtmlConverter::convert() converts only the <html> element, so a comment or processing instruction before <html>, before the doctype or after </html> is printed by saveHTML() outside the converted tree and sanitize() entity-decodes it there; <!-- &#45;&#45;&gt;&lt;script&gt;alert(1)&lt;/script&gt; --><p>x</p> yields a live <script> with default options, preserve_comments and strip_tags, on pristine 4.10.0 and after the five GHSA patches. Backport of thephpleague/html-to-markdown replaceMisplacedComments() (1cb1638, released in 5.0.2, moved root comments into <body>; 06d274c, released in 5.2.3, linear walk over the document's child nodes that also moves processing instructions), MIT. The walk is linear (the XPath union of 5.0.2 to 5.2.2 is quadratic, GHSA-4xjf-2r66-5r28 cause 3). Part of the cumulative html-to-markdown patch since v10.6.9, because GHSA-92fw-w3jq-f32r rewrites the same method. See tests/ThirdParty/HtmlToMarkdownInjectionTest.php and HtmlToMarkdownLinearTimeTest.php.",
             "reason": "PD-2026-016: no public advisory; league/html-to-markdown 4.10.0 moves comments and processing instructions outside <html> into <body>, so sanitize() no longer entity-decodes them into live HTML, Portadesign hardening, not listed in the VEX"
         },
         {
