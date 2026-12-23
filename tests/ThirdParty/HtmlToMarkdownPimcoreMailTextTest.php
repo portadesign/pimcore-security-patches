@@ -110,6 +110,14 @@ Your [password reset link](https://example.com/reset?token=abc).
         self::assertSame("1. One\n2. Two\n   - Nested", $converter->convert('<ol><li>One</li><li>Two<ul><li>Nested</li></ul></li></ol>'));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
+    public function testRuleAtTheStartOfABulletItemStaysInTheItem(): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+
+        self::assertSame("- ___\n  \n  a\n- b", $converter->convert('<ul><li><hr>a</li><li>b</li></ul>'));
+    }
+
     #[\PHPUnit\Framework\Attributes\Group('PD-2026-016')]
     public function testCommentsAroundAMailDocumentStayOutOfThePlainText(): void
     {

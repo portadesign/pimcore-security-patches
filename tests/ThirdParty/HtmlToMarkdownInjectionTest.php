@@ -183,6 +183,8 @@ final class HtmlToMarkdownInjectionTest extends \PHPUnit\Framework\TestCase
             'item after text in the list' => ['<ul><li>a</li>b<li>' . $pre . '</li></ul>', []],
             'item after text and a long empty run' => ['<ul><li>a</li>b' . str_repeat('<!---->', 101) . '<li>' . $pre . '</li></ul>', []],
             'pre in a top-level ordered item' => ['<ol><li>' . $pre . '</li></ol>', []],
+            'item after one starting with a rule' => ['<ul><li><hr><div><p>b</p></div></li><li><code>' . $script . '</code></li></ul>', []],
+            'item after one starting with empty nested lists' => ['<ul><li><ul><li><ul><li></li></ul></li></ul><div><p>b</p></div></li><li><code>' . $script . '</code></li></ul>', []],
             'pre in the fourth list level' => ['<ul><li>a<ul><li>b<ul><li>c<ul><li>' . $pre . '</li></ul></li></ul></li></ul></li></ul>', []],
         ];
     }

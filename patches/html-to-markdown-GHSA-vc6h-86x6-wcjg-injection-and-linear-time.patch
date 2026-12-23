@@ -8,7 +8,7 @@ Summary GHSA-r2cp-59h5-vgjj: LinkConverter and ImageConverter concatenated href/
 Summary GHSA-h3wg-gqjr-jjmw: Converting many sibling elements took quadratic time: getSiblingPosition() rebuilt the parent's child list for every <li>, getChildrenAsString() canonicalized elements in place (cost of the whole document per <pre>, <code> or preserved tag), setFinalMarkdown() used replaceChild(). Sibling positions are counted from a cache shared by the children of one parent, an element is canonicalized in a document of its own, and the converted node is inserted before and removed through a fragment. Output unchanged.
 Summary GHSA-4xjf-2r66-5r28: Quadratic conversion time: a large list item followed by many elements in a later one (the inline-Markdown check walked every ancestor's earlier siblings; now worked out once per element), processing instructions (canonicalized in place; now in a document of their own), and two paths the GHSA-8m5h-gv5q-jmp5 backport introduces: a long run of backslash text nodes before a code span (now counted linearly) and a code span starting with a space with pcre.jit=0 (no backtracking regex). Comments outside <html> and the TableConverter causes do not apply to 4.10.0. Output unchanged.
 Summary GHSA-w6j5-gmf8-8crp: Every line inside nested blockquotes and list items got a prefix per level, so a few kilobytes of HTML took all memory. Only the first 32 levels, counted together, are output; the contents of deeper ones are kept as blocks of their own. Own addition: list items past the first level indent by four columns instead of 4.10.0's two more per level, which added up quadratically and turned the fourth level into a paragraph.
-Summary GHSA-qwh3-w46j-mj7q: Code in a list item that Markdown does not recognize as one became live HTML. An item after other content in the list, and a nested ordered list that does not start with a non-empty item 1, get a blank line before them. The lookback through empty siblings is limited across all levels (also the cause of GHSA-gqwm-x323-c48j, which 4.10.0 does not have and the GHSA-8m5h-gv5q-jmp5 backport introduced). Own addition: the lines of an ordered item are always indented to the end of its marker; 4.10.0's two columns ended the item, and its code block, after the first line.
+Summary GHSA-qwh3-w46j-mj7q: Code in a list item that Markdown does not recognize as one became live HTML. An item after other content in the list, and a nested ordered list that does not start with a non-empty item 1, get a blank line before them. The lookback through empty siblings is limited across all levels (also the cause of GHSA-gqwm-x323-c48j, which 4.10.0 does not have and the GHSA-8m5h-gv5q-jmp5 backport introduced). Own addition: the lines of an ordered item are always indented to the end of its marker; 4.10.0's two columns ended the item, and its code block, after the first line. Own addition: a bullet item whose first line is a rule (<li><hr>) or only markers of empty lists has ___ there; the marker and the dashes together made one rule instead of an item, so the item's HTML blocks swallowed the code of the next item.
 Summary GHSA-rp97-j6m3-6p48: Runs of three or more tildes in text, and shorter ones that could become part of one, are written as &#126;, so they cannot open a code block that a later <pre> closes.
 Summary GHSA-92qr-wh4p-255f: Setext underlines are at most 80 characters, so nested <h1>/<h2> no longer double the output per level.
 Summary GHSA-92fw-w3jq-f32r: The doctype and processing instructions outside <pre>/<code> are removed before conversion, content after </body> or </html> is moved into the body, comments of a document without a body are moved into <head>, the text of stripped <style>/<script> is escaped, and a <body> tag that is kept as HTML counts as an HTML block.
@@ -24,7 +24,7 @@ Upstream GHSA-rp97-j6m3-6p48: https://github.com/thephpleague/html-to-markdown c
 Upstream GHSA-92qr-wh4p-255f: https://github.com/thephpleague/html-to-markdown commit 36a3da8a967d39d2a9a8938dd2d033555469642e (released in 5.2.7)
 Upstream GHSA-92fw-w3jq-f32r: https://github.com/thephpleague/html-to-markdown commit 0ee03fc2bd1b9e58a73bc40dbaca8fb51843bf2a (released in 5.2.7), minimally adapted
 Upstream PD-2026-016: https://github.com/thephpleague/html-to-markdown commits 1cb1638 (Vincent Maglione, released in 5.0.2) and 06d274c34c97259b9db9d3b28ef5ecf58dfbe44e (released in 5.2.3), in the form of 0ee03fc2bd1b9e58a73bc40dbaca8fb51843bf2a
-Own additions (MIT): the two ListItemConverter indentation changes named above
+Own additions (MIT): the three ListItemConverter changes named above
 Authors: Colin O'Dell, Vincent Maglione
 SPDX-License-Identifier: MIT
 
@@ -501,7 +501,7 @@ index ed52619d2b3d8e67edd9df57b5298a458791cb10..2799f97ba3423683b5baffbaf0b3bbdb
  
          return $markdown;
 diff --git a/src/Converter/ListItemConverter.php b/src/Converter/ListItemConverter.php
-index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..c089ee75822b4ecb98b7e6c910ed178e8499e6f3 100644
+index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..958c27fbe1e7599b243f0526813ce0cb3236a9aa 100644
 --- a/src/Converter/ListItemConverter.php
 +++ b/src/Converter/ListItemConverter.php
 @@ -5,6 +5,7 @@ namespace League\HTMLToMarkdown\Converter;
@@ -534,7 +534,21 @@ index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..c089ee75822b4ecb98b7e6c910ed178e
  
          // If list item is the first in a nested list, add a newline before it
          $prefix = '';
-@@ -68,7 +80,19 @@ class ListItemConverter implements ConverterInterface, ConfigurationAwareInterfa
+@@ -59,6 +71,13 @@ class ListItemConverter implements ConverterInterface, ConfigurationAwareInterfa
+                 $this->listItemStyle = $this->listItemStyle == $list_item_style ? $list_item_style_alternate : $list_item_style;
+             }
+ 
++            // A marker before a rule of the same character makes one longer rule instead of a list item
++            $lines = explode("\n", $value, 2);
++            if (preg_match('/^([-*_])[ \t]*(?:\1[ \t]*){2,}$/D', $this->listItemStyle . ' ' . $lines[0])) {
++                $lines[0] = '___';
++                $value = implode("\n", $lines);
++            }
++
+             return $prefix . $this->listItemStyle . ' ' . $value . "\n";
+         }
+ 
+@@ -68,7 +87,19 @@ class ListItemConverter implements ConverterInterface, ConfigurationAwareInterfa
              $number = $element->getSiblingPosition();
          }
  
