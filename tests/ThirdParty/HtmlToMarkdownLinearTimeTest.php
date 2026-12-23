@@ -72,6 +72,12 @@ final class HtmlToMarkdownLinearTimeTest extends \PHPUnit\Framework\TestCase
         self::assertLinear(shape: $shape, n: $n);
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
+    public function testEmptyListsAtEveryLevelConvertInLinearTime(): void
+    {
+        self::assertLinear(shape: 'empty lists at every level', n: 24);
+    }
+
     private static function assertLinear(string $shape, int $n): void
     {
         $small = self::fastest(html: self::html(shape: $shape, n: $n));
@@ -107,6 +113,7 @@ final class HtmlToMarkdownLinearTimeTest extends \PHPUnit\Framework\TestCase
             'processing instructions' => '<p>x</p>' . str_repeat('<?pi x?>', 2 * $n),
             'root comments' => str_repeat('<!-- c -->', 2 * $n) . '<p>x</p>',
             'root processing instructions' => str_repeat('<?pi x?>', 2 * $n) . '<p>x</p>',
+            'empty lists at every level' => str_repeat(str_repeat('<ul> </ul>', $n) . '<div>', 200) . str_repeat('</div>', 200),
             default => throw new \InvalidArgumentException('Unknown shape ' . $shape),
         };
     }

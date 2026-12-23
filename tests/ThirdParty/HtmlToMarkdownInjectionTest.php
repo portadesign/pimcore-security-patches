@@ -169,6 +169,104 @@ final class HtmlToMarkdownInjectionTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function listItemProvider(): array
+    {
+        $script = self::SCRIPT;
+        $pre = '<pre>' . $script . "\n\na</pre>";
+
+        return [
+            'nested ordered list starting at 2' => ['<ul><li>Text<ol start="2"><li>' . $pre . '</li></ol></li></ul>', ['strip_tags' => true, 'remove_nodes' => 'script']],
+            'nested ordered list with an empty first item' => ['<ul><li>Text<ol><li></li><li>' . $pre . '</li></ol></li></ul>', []],
+            'item after a div in the list' => ['<ul><div>Text</div><li>a</li><li><code>' . $script . '</code></li></ul>', []],
+            'item after text in the list' => ['<ul><li>a</li>b<li>' . $pre . '</li></ul>', []],
+            'item after text and a long empty run' => ['<ul><li>a</li>b' . str_repeat('<!---->', 101) . '<li>' . $pre . '</li></ul>', []],
+            'pre in a top-level ordered item' => ['<ol><li>' . $pre . '</li></ol>', []],
+            'pre in the fourth list level' => ['<ul><li>a<ul><li>b<ul><li>c<ul><li>' . $pre . '</li></ul></li></ul></li></ul></li></ul>', []],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('listItemProvider')]
+    public function testCodeInListItemsStaysInsideItsCode(string $html, array $options): void
+    {
+        self::assertRendersInert(html: $html, options: $options);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function tildeProvider(): array
+    {
+        $pre = "<pre>~~~\n" . self::SCRIPT . '</pre>';
+
+        return [
+            'after a block' => ['<p>a</p>~~~' . $pre, []],
+            'in a stripped span' => ['<p>a</p><span>~~~</span>' . $pre, ['strip_tags' => true]],
+            'after a break in a list item' => ['<ul><li>a<br>~~~' . $pre . '</li></ul>', []],
+            'after a break in a blockquote' => ['<blockquote>a<br>~~~' . $pre . '</blockquote>', []],
+            'split by an element' => ['<p>a</p>~<b></b>~~' . $pre, []],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-rp97-j6m3-6p48')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('tildeProvider')]
+    public function testTildesInTextDoNotOpenACodeBlock(string $html, array $options): void
+    {
+        self::assertRendersInert(html: $html, options: $options);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-rp97-j6m3-6p48')]
+    public function testControlShortTildeRunsInTextAreKept(): void
+    {
+        self::assertSame('~~a~~ takes ~5 minutes', self::convert(html: '<p>~~a~~ takes ~5 minutes</p>', options: []));
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function unconvertedPartProvider(): array
+    {
+        $script = self::SCRIPT;
+        $raw = '<script>alert(1)</script>';
+
+        return [
+            'tag after </html>' => ['<p>a</p></html>' . $raw, ['strip_tags' => true, 'remove_nodes' => 'script']],
+            'escaped text after </html>' => ['<p>a</p></html><p>' . $script . '</p>', []],
+            'second root element' => ['<html><body><p>a</p></body></html><html><body><p>' . $script . '</p></body></html>', []],
+            'processing instruction, strip_tags' => ['<p><?x <img src=x onerror=alert(1) a=\'><a href="http://a/\'">http://a/\'</a></p>', ['strip_tags' => true]],
+            'processing instruction' => ['<p><?x &gt;' . $script . '></p>', []],
+            'doctype identifier' => ['<!DOCTYPE html SYSTEM "&gt;' . $script . '"><p>a</p>', []],
+            'comment without a body' => ['<!-- --&gt;' . $script . ' --><title>a</title>', []],
+            'stripped style' => ['<style><img src=x onerror=alert(1)></style>', ['strip_tags' => true]],
+            'code in a second body' => ['<p>a</p></body><div><p>b</p><body><pre>' . $script . '</pre></div>', []],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-92fw-w3jq-f32r')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('unconvertedPartProvider')]
+    public function testEveryPartOfTheDocumentIsConvertedOrEscaped(string $html, array $options): void
+    {
+        self::assertRendersInert(html: $html, options: $options);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-92fw-w3jq-f32r')]
+    public function testContentAfterTheRootElementIsConvertedInOrder(): void
+    {
+        self::assertSame("a\n\nb **c**", self::convert(html: '<html><body><p>a</p></body></html><p>b <b>c</b></p>', options: []));
+    }
+
+    /**
      * @param array<string, mixed> $options
      */
     private static function assertRendersInert(string $html, array $options): void
