@@ -85,6 +85,30 @@ final class StructuredTableColumnNameTest extends \PHPUnit\Framework\TestCase
         $this->assertContains('t__r#' . self::DDL_PAYLOAD, $this->columns('object_localized_' . $id . '_de'));
     }
 
+    public function testIndexOfARemovedLocalizedColumnIsDroppedAsOneName(): void
+    {
+        $unique = new \Pimcore\Model\DataObject\ClassDefinition\Data\Input();
+        $unique->setName('t__r');
+        $unique->setUnique(true);
+        $row = 'r`, add column `' . self::INJECTED . '` int, drop index if exists `x';
+        $id = $this->saveClass([$this->localized($unique, $this->structuredTable($row, 'c'))])->getId();
+        $this->assertContains('t__' . $row . '#c', $this->columns('object_localized_data_' . $id));
+
+        $this->saveClass([$this->localized($unique)]);
+
+        $this->assertNotContains(self::INJECTED, $this->columns('object_localized_data_' . $id));
+    }
+
+    public function testControlKeyWithADotIsOneColumn(): void
+    {
+        $id = $this->saveClass([$this->structuredTable('r', 'v1.5')])->getId();
+        $this->assertContains('t__r#v1.5', $this->columns('object_store_' . $id));
+
+        $this->saveClass([]);
+
+        $this->assertNotContains('t__r#v1.5', $this->columns('object_store_' . $id));
+    }
+
     public function testControlFreeTextKeysKeepTheirColumns(): void
     {
         $id = $this->saveClass([
@@ -106,11 +130,11 @@ final class StructuredTableColumnNameTest extends \PHPUnit\Framework\TestCase
         return $table;
     }
 
-    private function localized(\Pimcore\Model\DataObject\ClassDefinition\Data $field): \Pimcore\Model\DataObject\ClassDefinition\Data\Localizedfields
+    private function localized(\Pimcore\Model\DataObject\ClassDefinition\Data ...$fields): \Pimcore\Model\DataObject\ClassDefinition\Data\Localizedfields
     {
         $localized = new \Pimcore\Model\DataObject\ClassDefinition\Data\Localizedfields();
         $localized->setName('localizedfields');
-        $localized->setChildren([$field]);
+        $localized->setChildren(array_values($fields));
 
         return $localized;
     }

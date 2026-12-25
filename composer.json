@@ -114,7 +114,7 @@
                 {
                     "description": "CVE-2026-55634: allowlist for DataObject field names, quoted field-name DDL",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-                    "sha256": "35d7def828f0309896394f2752e26694134ae2d26b9afba9c9f16d4871ce739a"
+                    "sha256": "dfa55fe10d4e196bad62d6dbd486edfeb46134529edc5c07962e4e30dd95de9a"
                 },
                 {
                     "description": "CVE-2026-55072: anchored class id/name checks, builder guards, getById() refuses invalid stored ids, quoted class-id tables",
@@ -149,7 +149,7 @@
                 {
                     "description": "CVE-2026-11407: Twig sandbox policy for Text layouts, mails and print, thumbnail array guard, objectTypes allowlist, asset path arguments refused in the sandbox",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
-                    "sha256": "a5afb8aea747bef3fa5c4c67812141fcb229439d996bdc5a643b9c0771eb471d"
+                    "sha256": "a0ccbd7d82c313c49b7420c6e4ec5eb8922b6bf7992780a5de70b9e0d56687dc"
                 },
                 {
                     "description": "PD-2026-002: resent logged mails, the log summary mail and workflow notification template mails sent without template rendering, mail log keeps the sent subject",
@@ -299,7 +299,7 @@
                 {
                     "description": "PD-2026-018: update-current-user accepts only the fields of the own-profile form",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-PD-2026-018-current-user-fields.patch",
-                    "sha256": "cfae66648700bc61e504926162e4ec4f27ecf02fad2e6aa3d1aea49a57513fe7"
+                    "sha256": "66b46f9d7d0104242d523b013a238300e59322d2cabaacdefe7c5e709bc69e9b"
                 },
                 {
                     "description": "CVE-2026-119791: only an admin can reset the two-factor secret of an admin user",

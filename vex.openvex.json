@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-25T09:19:46Z",
-    "last_updated": "2026-12-25T09:19:46Z",
+    "timestamp": "2026-12-25T11:33:26Z",
+    "last_updated": "2026-12-25T11:33:26Z",
     "version": 12,
     "tooling": "pimcore-security-patches v10.6.9",
     "statements": [
@@ -155,7 +155,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24)."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE (the column length of input, select and calculated value fields is free text), identifiers are quoted as one name (a key with a dot failed the class save up to v10.6.9) and the unique index of a removed localized column is dropped by a quoted name. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused (reviews 2026-12-25)."
         },
         {
             "vulnerability": {
@@ -299,7 +299,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch. Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed. retrieveSlugData() quotes the column names of its descriptor and getRelationData() the relation table built from the remote class id: both reached raw SQL from a sandboxed template and could read any table (audit 2026-12-24)."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch. Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed. retrieveSlugData() quotes the column names of its descriptor and getRelationData() the relation table built from the remote class id: both reached raw SQL from a sandboxed template and could read any table (audit 2026-12-24). The generic get() of data objects, field collection items and object bricks calls only a declared public instance method: object.get('ById', id) loaded any data object from a sandboxed template. getValueFromParent() of data objects and object brick items applies the same check (it reached static loaders, listings and the model factory with a chosen argument) and the model factory is a blocked class (reviews 2026-12-25)."
         },
         {
             "vulnerability": {
