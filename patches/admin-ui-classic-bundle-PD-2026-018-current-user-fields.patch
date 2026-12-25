@@ -1,0 +1,48 @@
+CVE: PD-2026-018
+Advisory: none (internal hardening)
+Package: pimcore/admin-ui-classic-bundle
+Verified: 1.7.6, 1.7.16
+Summary: A user can change only the fields of the own-profile form through update-current-user (names, email, language, content languages, interface flags, and the password together with the old one). The endpoint removed a few protected keys case-sensitively while the setters are looked up case-insensitively, so Admin, Roles or Permissions passed, and keys such as password, classes, parentId or twoFactorAuthentication were never removed. The update of another user accepts only the keys the user and role forms send (name, parent, profile fields, roles, permissions, languages), so a user with the users permission cannot redirect the save to the row of an admin through an id, type or nested values key after the admin check passed on an ordinary user, cannot make the server open a path or URL through the image key and cannot store a raw password hash, a login time or key bindings.
+
+diff --git a/src/Controller/Admin/UserController.php b/src/Controller/Admin/UserController.php
+index 9e1ba83..27c759f 100644
+--- a/src/Controller/Admin/UserController.php
++++ b/src/Controller/Admin/UserController.php
+@@ -277,6 +277,17 @@ class UserController extends AdminAbstractController implements KernelController
+ 
+         if ($request->get('data')) {
+             $values = $this->decodeJson($request->get('data'), true);
++            $allowedKeys = array_flip([
++                'name', 'parentId', 'active', 'password', '2fa_required', 'firstname', 'lastname', 'email', 'language',
++                'datetimeLocale', 'roles', 'perspectives', 'welcomescreen', 'memorizeTabs', 'allowDirtyClose',
++                'closeWarning', 'admin', 'docTypes', 'classes', 'contentLanguages',
++                'websiteTranslationLanguagesEdit', 'websiteTranslationLanguagesView',
++            ]);
++            $values = array_filter(
++                is_array($values) ? $values : [],
++                static fn ($key): bool => isset($allowedKeys[$key]) || str_starts_with((string) $key, 'permission_'),
++                ARRAY_FILTER_USE_KEY
++            );
+ 
+             if (!empty($values['password'])) {
+                 if (strlen($values['password']) < 10) {
+@@ -530,14 +541,11 @@ class UserController extends AdminAbstractController implements KernelController
+ 
+         if ($user != null) {
+             if ($user->getId() == $request->get('id')) {
+-                $values = $this->decodeJson($request->get('data'), true);
+-
+-                unset($values['name']);
+-                unset($values['id']);
+-                unset($values['admin']);
+-                unset($values['permissions']);
+-                unset($values['roles']);
+-                unset($values['active']);
++                $values = array_intersect_key($this->decodeJson($request->get('data'), true), array_flip([
++                    'firstname', 'lastname', 'email', 'language', 'datetimeLocale', 'contentLanguages',
++                    'welcomescreen', 'memorizeTabs', 'allowDirtyClose', 'closeWarning',
++                    'old_password', 'new_password', 'retype_password',
++                ]));
+ 
+                 if (!empty($values['new_password'])) {
+                     $oldPasswordCheck = false;

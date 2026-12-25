@@ -19,7 +19,11 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
 
     private const OTHER_ROLE = 'pd-sec-share-other-role';
 
+    private const FOREIGN_CONTENT = "pd-sec-foreign-secret\n";
+
     private \Pimcore\Model\User $user;
+
+    private \Pimcore\Model\User $otherUser;
 
     private \Pimcore\Model\User\Role $otherRole;
 
@@ -39,7 +43,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->otherRole = \Pimcore\Model\User\Role::create(['parentId' => 0, 'name' => self::OTHER_ROLE]);
 
         $this->user = $this->createUser(self::USERNAME, ['reports'], []);
-        $this->createUser(self::OTHER_USERNAME, ['reports'], []);
+        $this->otherUser = $this->createUser(self::OTHER_USERNAME, ['reports'], []);
 
         $this->authenticate($this->user);
     }
@@ -138,6 +142,125 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         }
 
         $this->assertSame($before, glob(PIMCORE_SYSTEM_TEMP_DIRECTORY . '/report-export-*.csv') ?: []);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function foreignExportProvider(): array
+    {
+        return [
+            'export of another user' => ['export-of-another-user'],
+            'planted csv' => ['planted'],
+            'export name without user id' => ['legacy-name'],
+            'user id that only starts with the own id' => ['id-prefix'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('foreignExportProvider')]
+    public function testDownloadOfForeignCsvIsDenied(string $kind): void
+    {
+        $this->createReport(shareGlobally: true);
+        $name = $this->plantForeignCsv($kind);
+
+        $this->assertDenied(fn () => $this->downloadCsv($name));
+        $this->assertSame(self::FOREIGN_CONTENT, file_get_contents($this->exportPath($name)));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('foreignExportProvider')]
+    public function testContinuingForeignCsvIsDeniedAndLeavesItUntouched(string $kind): void
+    {
+        $this->createReport(shareGlobally: true);
+        $name = $this->plantForeignCsv($kind);
+
+        $this->assertDenied(fn () => $this->createCsvExport(['exportFile' => $name]));
+        $this->assertSame(self::FOREIGN_CONTENT, file_get_contents($this->exportPath($name)));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
+    public function testControlOwnExportCanBeDownloaded(): void
+    {
+        $this->createReport(shareGlobally: true);
+        $name = $this->createCsvExport();
+
+        $response = $this->downloadCsv($name);
+
+        $this->assertSame(realpath($this->exportPath($name)), $response->getFile()->getRealPath());
+        $this->assertStringContainsString('plain', (string) file_get_contents($this->exportPath($name)));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
+    public function testControlOwnExportCanBeContinued(): void
+    {
+        $this->createReport(shareGlobally: true);
+        $name = $this->createCsvExport();
+
+        $this->assertSame($name, $this->createCsvExport(['exportFile' => $name]));
+        $this->assertSame(2, substr_count((string) file_get_contents($this->exportPath($name)), 'plain'));
+    }
+
+    private function plantForeignCsv(string $kind): string
+    {
+        $name = match ($kind) {
+            'export-of-another-user' => $this->exportOfOtherUser(),
+            'planted' => 'pd-sec-planted-' . bin2hex(random_bytes(4)) . '.csv',
+            'legacy-name' => 'report-export-' . bin2hex(random_bytes(8)) . '.csv',
+            'id-prefix' => 'report-export-' . $this->user->getId() . '0-' . bin2hex(random_bytes(8)) . '.csv',
+        };
+
+        file_put_contents($this->exportPath($name), self::FOREIGN_CONTENT);
+        $this->exportFiles[] = $name;
+
+        return $name;
+    }
+
+    private function exportOfOtherUser(): string
+    {
+        $this->authenticate($this->otherUser);
+        $name = $this->createCsvExport();
+        $this->authenticate($this->user);
+
+        return $name;
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    private function createCsvExport(array $extra = []): string
+    {
+        $response = $this->controller()->createCsvAction(new \Symfony\Component\HttpFoundation\Request(array_merge(
+            ['name' => $this->reportName, 'headers' => 1, 'drillDownFilters' => '[]'],
+            $extra,
+        )));
+        $payload = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->exportFiles[] = $payload['exportFile'];
+
+        return $payload['exportFile'];
+    }
+
+    private function downloadCsv(string $name): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        return $this->controller()->downloadCsvAction(new \Symfony\Component\HttpFoundation\Request(['exportFile' => $name]));
+    }
+
+    private function exportPath(string $name): string
+    {
+        return PIMCORE_SYSTEM_TEMP_DIRECTORY . '/' . $name;
+    }
+
+    private function assertDenied(callable $action): void
+    {
+        try {
+            $action();
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException | \Symfony\Component\Security\Core\Exception\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        $this->fail('Access to a csv file of another user was granted.');
     }
 
     private function call(string $action): \Symfony\Component\HttpFoundation\JsonResponse
