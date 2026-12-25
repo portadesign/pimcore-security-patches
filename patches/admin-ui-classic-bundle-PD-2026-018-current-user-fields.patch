@@ -2,13 +2,38 @@ CVE: PD-2026-018
 Advisory: none (internal hardening)
 Package: pimcore/admin-ui-classic-bundle
 Verified: 1.7.6, 1.7.16
-Summary: A user can change only the fields of the own-profile form through update-current-user (names, email, language, content languages, interface flags, and the password together with the old one). The endpoint removed a few protected keys case-sensitively while the setters are looked up case-insensitively, so Admin, Roles or Permissions passed, and keys such as password, classes, parentId or twoFactorAuthentication were never removed.
+Summary: A user can change only the fields of the own-profile form through update-current-user (names, email, language, content languages, interface flags, and the password together with the old one). The endpoint removed a few protected keys case-sensitively while the setters are looked up case-insensitively, so Admin, Roles or Permissions passed, and keys such as password, classes, parentId or twoFactorAuthentication were never removed. The update of another user ignores the id, type and values keys of its data (a nested values key reached the same setters) and refuses a save whose id or type changed, so a user with the users permission cannot redirect the save to the row of an admin after the admin check passed on an ordinary user.
 
 diff --git a/src/Controller/Admin/UserController.php b/src/Controller/Admin/UserController.php
-index 9e1ba83..54c6f81 100644
+index 9e1ba83..4ae7947 100644
 --- a/src/Controller/Admin/UserController.php
 +++ b/src/Controller/Admin/UserController.php
-@@ -530,14 +530,11 @@ class UserController extends AdminAbstractController implements KernelController
+@@ -277,6 +277,13 @@ class UserController extends AdminAbstractController implements KernelController
+ 
+         if ($request->get('data')) {
+             $values = $this->decodeJson($request->get('data'), true);
++            $userId = $user->getId();
++            $userType = $user->getType();
++            foreach (is_array($values) ? array_keys($values) : [] as $key) {
++                if (in_array(strtolower((string) $key), ['id', 'type', 'values'], true)) {
++                    unset($values[$key]);
++                }
++            }
+ 
+             if (!empty($values['password'])) {
+                 if (strlen($values['password']) < 10) {
+@@ -302,6 +309,10 @@ class UserController extends AdminAbstractController implements KernelController
+ 
+             $user->setValues($values);
+ 
++            if ($user->getId() !== $userId || $user->getType() !== $userType) {
++                throw $this->createAccessDeniedHttpException('The id and the type of a user cannot be changed');
++            }
++
+             // only admins are allowed to create admin users
+             // if the logged in user isn't an admin, set admin always to false
+             if ($user instanceof User && !$currentUserIsAdmin) {
+@@ -530,14 +541,11 @@ class UserController extends AdminAbstractController implements KernelController
  
          if ($user != null) {
              if ($user->getId() == $request->get('id')) {

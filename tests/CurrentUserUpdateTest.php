@@ -49,8 +49,8 @@ final class CurrentUserUpdateTest extends \PHPUnit\Framework\TestCase
             'editable translation languages' => [['websiteTranslationLanguagesEdit' => ['en']]],
             'two factor state' => [['twoFactorAuthentication' => ['required' => false, 'enabled' => false, 'secret' => '']]],
             'parent folder' => [['parentId' => 99]],
-            'password hash without the old password' => [['password' => 'pd-sec-hash']],
-            'password hash, capitalized' => [['Password' => 'pd-sec-hash']],
+            'password hash without the old password' => [['password' => bin2hex(random_bytes(8))]],
+            'password hash, capitalized' => [['Password' => bin2hex(random_bytes(8))]],
         ];
     }
 
@@ -103,6 +103,41 @@ final class CurrentUserUpdateTest extends \PHPUnit\Framework\TestCase
         );
     }
 
+    public function testControlPasswordIsChangedWithTheOldPassword(): void
+    {
+        $old = $this->givePassword();
+        $new = bin2hex(random_bytes(8));
+
+        $this->update(['old_password' => $old, 'new_password' => $new, 'retype_password' => $new]);
+
+        $this->assertSame($this->user->getPassword(), $this->storedUsers()[$this->user->getId()]['password']);
+        $this->assertTrue(\Pimcore\Tool\Authentication::verifyPassword($this->user, $new));
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function missingOldPasswordProvider(): array
+    {
+        return [
+            'wrong old password' => [true],
+            'no old password' => [false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('missingOldPasswordProvider')]
+    public function testControlPasswordIsKeptWithoutTheCorrectOldPassword(bool $sendOldPassword): void
+    {
+        $this->givePassword();
+        $before = $this->storedUsers();
+        $new = bin2hex(random_bytes(8));
+
+        $response = $this->request(['new_password' => $new, 'retype_password' => $new] + ($sendOldPassword ? ['old_password' => bin2hex(random_bytes(8))] : []));
+
+        $this->assertFalse($response['success']);
+        $this->assertSame($before, $this->storedUsers());
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -116,6 +151,16 @@ final class CurrentUserUpdateTest extends \PHPUnit\Framework\TestCase
      */
     private function update(array $values): void
     {
+        $this->assertSame(['success' => true], $this->request($values));
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     *
+     * @return array<string, mixed>
+     */
+    private function request(array $values): array
+    {
         $request = \Symfony\Component\HttpFoundation\Request::create(
             uri: '/admin/user/update-current-user',
             method: 'PUT',
@@ -128,9 +173,32 @@ final class CurrentUserUpdateTest extends \PHPUnit\Framework\TestCase
         $request->setSession($session);
         $controller = $this->controller();
 
-        $response = $controller->updateCurrentUserAction($request, \Symfony\Component\Validator\Validation::createValidator());
+        $response = $controller->updateCurrentUserAction($request, $this->validator());
 
-        $this->assertSame(['success' => true], json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR));
+        return json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function validator(): \Symfony\Component\Validator\Validator\ValidatorInterface
+    {
+        $oldPassword = new \Symfony\Component\Security\Core\Validator\Constraints\UserPasswordValidator(
+            $this->tokenStorage(),
+            new \Pimcore\Security\Hasher\Factory\UserAwarePasswordHasherFactory(\Pimcore\Security\Hasher\PimcoreUserPasswordHasher::class),
+        );
+
+        return \Symfony\Component\Validator\Validation::createValidatorBuilder()
+            ->setConstraintValidatorFactory(new \Symfony\Component\Validator\ContainerConstraintValidatorFactory(
+                new \Symfony\Component\DependencyInjection\ServiceLocator(['security.validator.user_password' => static fn () => $oldPassword]),
+            ))
+            ->getValidator();
+    }
+
+    private function givePassword(): string
+    {
+        $plain = bin2hex(random_bytes(8));
+        $this->user->setPassword(\Pimcore\Tool\Authentication::getPasswordHash(self::USERNAME, $plain));
+        $this->user->save();
+
+        return $plain;
     }
 
     private function controller(): \Pimcore\Bundle\AdminBundle\Controller\Admin\UserController
