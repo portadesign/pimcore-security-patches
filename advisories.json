@@ -147,7 +147,8 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-            "reason": "CVE-2026-55634 fixed by portadesign/pimcore-security-patches"
+            "reason": "CVE-2026-55634 fixed by portadesign/pimcore-security-patches",
+            "notes": "Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24)."
         },
         {
             "cve": "CVE-2026-55072",
@@ -200,7 +201,7 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
-            "notes": "Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed.",
+            "notes": "Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed. retrieveSlugData() quotes the column names of its descriptor and getRelationData() the relation table built from the remote class id: both reached raw SQL from a sandboxed template and could read any table (audit 2026-12-24).",
             "reason": "CVE-2026-11407 fixed by portadesign/pimcore-security-patches"
         },
         {
@@ -245,6 +246,16 @@
             "patch": "patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
             "reason": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
             "notes": "Detail, data, chart, drill-down, CSV and newsletter report endpoints apply the report sharing rule; CSV files are bound to the user"
+        },
+        {
+            "cve": "CVE-2026-119792",
+            "ghsa": "GHSA-55m9-6j4r-7gp5",
+            "pksa": "PKSA-wgnz-rkqp-wqgr",
+            "status": "fixed",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
+            "notes": "CSV exports of custom reports are named report-export-<userId>-<random>.csv and only the owning user can continue or download them (403 otherwise). Fixed by the CVE-2026-45704 patch.",
+            "reason": "CVE-2026-119792 fixed by portadesign/pimcore-security-patches"
         },
         {
             "cve": "CVE-2026-23494",
@@ -379,7 +390,7 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2023-5844-password-reuse.patch",
             "reason": "CVE-2023-5844 fixed by portadesign/pimcore-security-patches",
-            "notes": "New password equal to the current one is rejected, with old password and with reset token."
+            "notes": "New password equal to the current one is rejected, with old password and with reset token. The password key of update-current-user, which stored a hash without the old password, is refused by the field allowlist of PD-2026-018."
         },
         {
             "cve": "CVE-2025-30166",
@@ -388,7 +399,7 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2025-30166-test-mail-html.patch",
             "reason": "CVE-2025-30166 fixed by portadesign/pimcore-security-patches",
-            "notes": "HTML test-mail content is sanitized (forms, controls, scripts, style, frames, comments, event handlers, script URLs, risky style attributes removed) and text/html test mails are sent without template rendering."
+            "notes": "HTML test-mail content is sanitized (forms, controls, scripts, style, frames, comments, event handlers, script URLs, risky style attributes removed) and text/html test mails are sent without template rendering. A doctype with markup in its identifiers or an internal subset is removed."
         },
         {
             "cve": "CVE-2023-46722",
@@ -757,6 +768,25 @@
             "package": "pimcore/data-hub",
             "patch": "patches/data-hub-PD-2026-017-graphql-php-typed-properties.patch",
             "notes": "Compatibility, no advisory: webonyx/graphql-php 15.52 and later declare UnionType::$types and ObjectType::$fields as protected array, and the graphql-php security fixes (PKSA-gnzr-v4vv-v569 <15.52.3, PKSA-6wtv-jfvh-h8vh <15.52.5, PKSA-bscj-7gr1-6y9j <15.52.6, PKSA-y19g-qzpp-y38g <15.53.2) need such a version. pimcore/data-hub 1.7.5, the last release that allows Pimcore 10 (1.8.0 and later require pimcore/pimcore ^11.2), redeclares the properties untyped or private, a compile error that aborts the kernel boot. Independent fix: the four GraphQL type classes declare protected array, PimcoreObjectType resets and rebuilds its field map through unset()/isset()."
+        },
+        {
+            "cve": "CVE-2026-119791",
+            "ghsa": "GHSA-gmcp-vr85-pj79",
+            "pksa": "PKSA-d881-38h4-xzn5",
+            "status": "fixed",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-CVE-2026-119791-2fa-reset-permission.patch",
+            "notes": "UserController::reset2FaSecretAction() let every user with the users permission reset the two-factor secret of an admin. The advisory names admin-ui-classic-bundle; on 10.6 the same controller is part of pimcore/pimcore.",
+            "reason": "CVE-2026-119791 fixed by portadesign/pimcore-security-patches"
+        },
+        {
+            "cve": "PD-2026-018",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-PD-2026-018-current-user-fields.patch",
+            "notes": "UserController::updateCurrentUserAction() removed protected keys case-sensitively, the setters are looked up case-insensitively: any backend user could make themselves an admin with {\"Admin\": true}. Only the fields of the own-profile form are accepted now.",
+            "reason": "PD-2026-018: no public advisory; update-current-user accepts only the own-profile fields, privilege escalation of any backend user closed, Portadesign hardening, not listed in the VEX"
         }
     ]
 }

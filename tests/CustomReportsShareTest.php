@@ -207,6 +207,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         ];
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     #[\PHPUnit\Framework\Attributes\DataProvider('foreignExportProvider')]
     public function testDownloadOfForeignCsvIsDenied(string $kind): void
     {
@@ -217,6 +218,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(self::FOREIGN_CONTENT, file_get_contents($this->exportPath($name)));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     #[\PHPUnit\Framework\Attributes\DataProvider('foreignExportProvider')]
     public function testContinuingForeignCsvIsDeniedAndLeavesItUntouched(string $kind): void
     {
@@ -238,6 +240,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertTrue($report->isAccessibleByUser($admin));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     public function testControlOwnExportCanBeDownloaded(): void
     {
         $this->createReport(shareGlobally: true);
@@ -249,6 +252,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('plain', (string) file_get_contents($this->exportPath($name)));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     public function testControlOwnExportCanBeContinued(): void
     {
         $this->createReport(shareGlobally: true);

@@ -30,6 +30,7 @@
                 "GHSA-46p3-pxr2-m4j9": "CVE-2026-58401 not affected: pimcore/pimcore 10.6.9 has no Authentication::safelyUnserialize()",
                 "GHSA-4xjf-2r66-5r28": "GHSA-4xjf-2r66-5r28 fixed by portadesign/pimcore-security-patches",
                 "GHSA-526c-px8p-72x8": "GHSA-526c-px8p-72x8 fixed by portadesign/pimcore-security-patches",
+                "GHSA-55m9-6j4r-7gp5": "CVE-2026-119792 fixed by portadesign/pimcore-security-patches",
                 "GHSA-5m4p-gmwq-gpww": "CVE-2026-140253 fixed by portadesign/pimcore-security-patches",
                 "GHSA-6f58-j323-6472": "CVE-2023-5844 fixed by portadesign/pimcore-security-patches",
                 "GHSA-7gfm-v2fx-xrxm": "CVE-2026-115894 fixed by portadesign/pimcore-security-patches",
@@ -43,6 +44,7 @@
                 "GHSA-fgvw-q2h6-f5rx": "GHSA-fgvw-q2h6-f5rx fixed by portadesign/pimcore-security-patches",
                 "GHSA-g3gx-p6xp-9gxq": "GHSA-g3gx-p6xp-9gxq fixed by portadesign/pimcore-security-patches",
                 "GHSA-g7m4-839x-ch6v": "GHSA-g7m4-839x-ch6v fixed by portadesign/pimcore-security-patches",
+                "GHSA-gmcp-vr85-pj79": "CVE-2026-119791 fixed by portadesign/pimcore-security-patches",
                 "GHSA-h25j-rvrm-527g": "CVE-2026-115890 fixed by portadesign/pimcore-security-patches",
                 "GHSA-h3wg-gqjr-jjmw": "GHSA-h3wg-gqjr-jjmw fixed by portadesign/pimcore-security-patches",
                 "GHSA-hf99-42jw-j5hp": "CVE-2026-115898 fixed by portadesign/pimcore-security-patches",
@@ -79,6 +81,7 @@
                 "PKSA-8x4n-f9v2-4s1d": "CVE-2026-27461 not affected: the dependency filter feature does not exist in pimcore/pimcore 10.6.9",
                 "PKSA-bfbx-znbs-j59f": "GHSA-w6j5-gmf8-8crp fixed by portadesign/pimcore-security-patches",
                 "PKSA-cx5t-31hn-vg6g": "GHSA-r2cp-59h5-vgjj fixed by portadesign/pimcore-security-patches",
+                "PKSA-d881-38h4-xzn5": "CVE-2026-119791 fixed by portadesign/pimcore-security-patches",
                 "PKSA-f7y1-63y2-26n7": "CVE-2026-141398 fixed by portadesign/pimcore-security-patches",
                 "PKSA-gxrx-sxdy-684f": "GHSA-g3gx-p6xp-9gxq fixed by portadesign/pimcore-security-patches",
                 "PKSA-h4jw-3vfp-6m6r": "GHSA-mm2v-6mcw-h2p4 fixed by portadesign/pimcore-security-patches",
@@ -92,6 +95,7 @@
                 "PKSA-v5bg-33q7-q8zj": "CVE-2026-45703 fixed by portadesign/pimcore-security-patches",
                 "PKSA-vd5r-2gyh-m6cc": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
                 "PKSA-vwpn-fjn3-c7fp": "GHSA-4xjf-2r66-5r28 fixed by portadesign/pimcore-security-patches",
+                "PKSA-wgnz-rkqp-wqgr": "CVE-2026-119792 fixed by portadesign/pimcore-security-patches",
                 "PKSA-y2cr-5h3j-g3ys": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches",
                 "PKSA-y4yc-6g1b-qfqz": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches"
             }
@@ -127,6 +131,7 @@
                     "GHSA-46p3-pxr2-m4j9": "CVE-2026-58401 not affected: pimcore/pimcore 10.6.9 has no Authentication::safelyUnserialize()",
                     "GHSA-4xjf-2r66-5r28": "GHSA-4xjf-2r66-5r28 fixed by portadesign/pimcore-security-patches",
                     "GHSA-526c-px8p-72x8": "GHSA-526c-px8p-72x8 fixed by portadesign/pimcore-security-patches",
+                    "GHSA-55m9-6j4r-7gp5": "CVE-2026-119792 fixed by portadesign/pimcore-security-patches",
                     "GHSA-5m4p-gmwq-gpww": "CVE-2026-140253 fixed by portadesign/pimcore-security-patches",
                     "GHSA-6f58-j323-6472": "CVE-2023-5844 fixed by portadesign/pimcore-security-patches",
                     "GHSA-7gfm-v2fx-xrxm": "CVE-2026-115894 fixed by portadesign/pimcore-security-patches",
@@ -140,6 +145,7 @@
                     "GHSA-fgvw-q2h6-f5rx": "GHSA-fgvw-q2h6-f5rx fixed by portadesign/pimcore-security-patches",
                     "GHSA-g3gx-p6xp-9gxq": "GHSA-g3gx-p6xp-9gxq fixed by portadesign/pimcore-security-patches",
                     "GHSA-g7m4-839x-ch6v": "GHSA-g7m4-839x-ch6v fixed by portadesign/pimcore-security-patches",
+                    "GHSA-gmcp-vr85-pj79": "CVE-2026-119791 fixed by portadesign/pimcore-security-patches",
                     "GHSA-h25j-rvrm-527g": "CVE-2026-115890 fixed by portadesign/pimcore-security-patches",
                     "GHSA-h3wg-gqjr-jjmw": "GHSA-h3wg-gqjr-jjmw fixed by portadesign/pimcore-security-patches",
                     "GHSA-hf99-42jw-j5hp": "CVE-2026-115898 fixed by portadesign/pimcore-security-patches",
@@ -176,6 +182,7 @@
                     "PKSA-8x4n-f9v2-4s1d": "CVE-2026-27461 not affected: the dependency filter feature does not exist in pimcore/pimcore 10.6.9",
                     "PKSA-bfbx-znbs-j59f": "GHSA-w6j5-gmf8-8crp fixed by portadesign/pimcore-security-patches",
                     "PKSA-cx5t-31hn-vg6g": "GHSA-r2cp-59h5-vgjj fixed by portadesign/pimcore-security-patches",
+                    "PKSA-d881-38h4-xzn5": "CVE-2026-119791 fixed by portadesign/pimcore-security-patches",
                     "PKSA-f7y1-63y2-26n7": "CVE-2026-141398 fixed by portadesign/pimcore-security-patches",
                     "PKSA-gxrx-sxdy-684f": "GHSA-g3gx-p6xp-9gxq fixed by portadesign/pimcore-security-patches",
                     "PKSA-h4jw-3vfp-6m6r": "GHSA-mm2v-6mcw-h2p4 fixed by portadesign/pimcore-security-patches",
@@ -189,6 +196,7 @@
                     "PKSA-v5bg-33q7-q8zj": "CVE-2026-45703 fixed by portadesign/pimcore-security-patches",
                     "PKSA-vd5r-2gyh-m6cc": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
                     "PKSA-vwpn-fjn3-c7fp": "GHSA-4xjf-2r66-5r28 fixed by portadesign/pimcore-security-patches",
+                    "PKSA-wgnz-rkqp-wqgr": "CVE-2026-119792 fixed by portadesign/pimcore-security-patches",
                     "PKSA-y2cr-5h3j-g3ys": "CVE-2025-45769 fixed by portadesign/pimcore-security-patches",
                     "PKSA-y4yc-6g1b-qfqz": "CVE-2026-45260 fixed by portadesign/pimcore-security-patches"
                 }
