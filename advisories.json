@@ -27,7 +27,8 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-            "reason": "CVE-2026-55634 fixed by portadesign/pimcore-security-patches"
+            "reason": "CVE-2026-55634 fixed by portadesign/pimcore-security-patches",
+            "notes": "Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24)."
         },
         {
             "cve": "CVE-2026-11407",
@@ -35,7 +36,8 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
-            "reason": "CVE-2026-11407 fixed by portadesign/pimcore-security-patches"
+            "reason": "CVE-2026-11407 fixed by portadesign/pimcore-security-patches",
+            "notes": "retrieveSlugData() quotes the column names of its descriptor and getRelationData() the relation table built from the remote class id: both reached raw SQL from a sandboxed template and could read any table (audit 2026-12-24)."
         },
         {
             "cve": "CVE-2026-115894",
@@ -252,7 +254,18 @@
             "status": "fixed",
             "package": "pimcore/pimcore",
             "reason": "CVE-2026-45704 fixed by portadesign/pimcore-security-patches",
-            "patch": "patches/pimcore-CVE-2026-45704-custom-reports-share.patch"
+            "patch": "patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
+            "notes": "CSV exports are bound to the creating user (CVE-2026-119792)."
+        },
+        {
+            "cve": "CVE-2026-119792",
+            "ghsa": "GHSA-55m9-6j4r-7gp5",
+            "pksa": "PKSA-wgnz-rkqp-wqgr",
+            "status": "fixed",
+            "package": "pimcore/pimcore",
+            "patch": "patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
+            "notes": "CSV exports of custom reports are named report-export-<userId>-<random>.csv and only the owning user can continue or download them (403 otherwise). Fixed by the CVE-2026-45704 patch.",
+            "reason": "CVE-2026-119792 fixed by portadesign/pimcore-security-patches"
         },
         {
             "cve": "CVE-2026-134029",
@@ -292,6 +305,25 @@
             "patch": "patches/nesbot-carbon-CVE-2026-140253-interval-from-string-linear.patch",
             "reason": "CVE-2026-140253 fixed by portadesign/pimcore-security-patches",
             "notes": "Backport of the upstream fix (CarbonPHP/carbon 2405a576007b, MIT) to 2.73.0: CarbonInterval::fromString() and parseFromLocale() are linear in the number of parts."
+        },
+        {
+            "cve": "CVE-2026-119791",
+            "ghsa": "GHSA-gmcp-vr85-pj79",
+            "pksa": "PKSA-d881-38h4-xzn5",
+            "status": "fixed",
+            "package": "pimcore/admin-ui-classic-bundle",
+            "patch": "patches/admin-ui-classic-bundle-CVE-2026-119791-2fa-reset-permission.patch",
+            "notes": "UserController::reset2FaSecretAction() let every user with the users permission reset the two-factor secret of an admin.",
+            "reason": "CVE-2026-119791 fixed by portadesign/pimcore-security-patches"
+        },
+        {
+            "cve": "PD-2026-018",
+            "pksa": null,
+            "status": "hardening",
+            "package": "pimcore/admin-ui-classic-bundle",
+            "patch": "patches/admin-ui-classic-bundle-PD-2026-018-current-user-fields.patch",
+            "notes": "UserController::updateCurrentUserAction() removed protected keys case-sensitively, the setters are looked up case-insensitively: any backend user could make themselves an admin with {\"Admin\": true}. Only the fields of the own-profile form are accepted now.",
+            "reason": "PD-2026-018: no public advisory; update-current-user accepts only the own-profile fields, privilege escalation of any backend user closed, Portadesign hardening, not listed in the VEX"
         }
     ]
 }

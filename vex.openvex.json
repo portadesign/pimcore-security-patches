@@ -2,9 +2,9 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-14T08:14:22Z",
-    "last_updated": "2026-12-14T08:14:22Z",
-    "version": 12,
+    "timestamp": "2026-12-25T09:19:46Z",
+    "last_updated": "2026-12-25T09:19:46Z",
+    "version": 13,
     "tooling": "pimcore-security-patches v11.5.5",
     "statements": [
         {
@@ -77,7 +77,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24)."
         },
         {
             "vulnerability": {
@@ -113,7 +113,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch. retrieveSlugData() quotes the column names of its descriptor and getRelationData() the relation table built from the remote class id: both reached raw SQL from a sandboxed template and could read any table (audit 2026-12-24)."
         },
         {
             "vulnerability": {
@@ -689,7 +689,44 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-45704-custom-reports-share.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45704-custom-reports-share.patch. CSV exports are bound to the creating user (CVE-2026-119792)."
+        },
+        {
+            "vulnerability": {
+                "name": "CVE-2026-119792",
+                "aliases": [
+                    "PKSA-wgnz-rkqp-wqgr",
+                    "GHSA-55m9-6j4r-7gp5"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@11.5.4",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@11.5.4"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@v11.5.4",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@v11.5.4"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@11.5.14.1",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@11.5.14.1"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@v11.5.14.1",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@v11.5.14.1"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45704-custom-reports-share.patch. CSV exports of custom reports are named report-export-<userId>-<random>.csv and only the owning user can continue or download them (403 otherwise). Fixed by the CVE-2026-45704 patch."
         },
         {
             "vulnerability": {
@@ -814,6 +851,43 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/nesbot-carbon-CVE-2026-140253-interval-from-string-linear.patch. Backport of the upstream fix (CarbonPHP/carbon 2405a576007b, MIT) to 2.73.0: CarbonInterval::fromString() and parseFromLocale() are linear in the number of parts."
+        },
+        {
+            "vulnerability": {
+                "name": "CVE-2026-119791",
+                "aliases": [
+                    "PKSA-d881-38h4-xzn5",
+                    "GHSA-gmcp-vr85-pj79"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/pimcore/admin-ui-classic-bundle@1.7.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/admin-ui-classic-bundle@1.7.6"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/admin-ui-classic-bundle@v1.7.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/admin-ui-classic-bundle@v1.7.6"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/admin-ui-classic-bundle@1.7.16",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/admin-ui-classic-bundle@1.7.16"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/admin-ui-classic-bundle@v1.7.16",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/admin-ui-classic-bundle@v1.7.16"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/admin-ui-classic-bundle-CVE-2026-119791-2fa-reset-permission.patch. UserController::reset2FaSecretAction() let every user with the users permission reset the two-factor secret of an admin."
         }
     ]
 }

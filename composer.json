@@ -68,12 +68,12 @@
                 {
                     "description": "CVE-2026-55634: RCE via class definition field name",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-                    "sha256": "d4519332105298f927fa07f132aebe72f11ceea76baf65a5938062f9a2e27f8f"
+                    "sha256": "ce77981b130a4ce45cc923811378e2143511aca872cf2e379a89f4711640a4bc"
                 },
                 {
                     "description": "CVE-2026-11407: Twig sandbox bypass and reachable model getters",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
-                    "sha256": "9590653f97e6d65ac88c11f70618bcb3c7bb8abd2b8c2beb1a43bfaa0a09a371"
+                    "sha256": "065da31365b9d3216c4895ba99951e5d2bb54700fef302f37b91126c798daaf6"
                 },
                 {
                     "description": "CVE-2026-5394: SQL injection in composite indexes",
@@ -133,7 +133,7 @@
                 {
                     "description": "CVE-2026-45704: CustomReports sharing rules enforced on the detail, data and export endpoints",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/pimcore-CVE-2026-45704-custom-reports-share.patch",
-                    "sha256": "7e41c7906cd037cbea53d89693f5b1587c61846fd11cd0b8402705cc1157461e"
+                    "sha256": "2828a795cd02fcf42e18b572612d8e0d94e5f85693775918a2a79d94ff0e608c"
                 },
                 {
                     "description": "PD-2026-002 (no CVE): send the application log summary mail without template rendering, log the sent subject",
@@ -226,6 +226,16 @@
                     "description": "PD-2026-012 (no CVE): SQL injection in the notes grid date filter",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/admin-ui-classic-bundle-PD-2026-012-note-filter.patch",
                     "sha256": "51f94943eec1e75209bd98d10ad62b68f3f979ff5eacaa583dc8d3cbc80ab756"
+                },
+                {
+                    "description": "PD-2026-018: update-current-user accepts only the fields of the own-profile form",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/admin-ui-classic-bundle-PD-2026-018-current-user-fields.patch",
+                    "sha256": "40ede83b8930acd480f82c6e7fd3b106819ec0111983f40e8d539fb7f9bceb69"
+                },
+                {
+                    "description": "CVE-2026-119791: only an admin can reset the two-factor secret of an admin user",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/admin-ui-classic-bundle-CVE-2026-119791-2fa-reset-permission.patch",
+                    "sha256": "27b1dee507b4d34755aa98654eff48faccd6579b6848f6887ff4edea590cc9fa"
                 }
             ],
             "nesbot/carbon": [
