@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-25T11:33:26Z",
-    "last_updated": "2026-12-25T11:33:26Z",
+    "timestamp": "2026-12-25T12:59:34Z",
+    "last_updated": "2026-12-25T12:59:34Z",
     "version": 12,
     "tooling": "pimcore-security-patches v10.6.9",
     "statements": [
@@ -155,7 +155,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE (the column length of input, select and calculated value fields is free text), identifiers are quoted as one name (a key with a dot failed the class save up to v10.6.9) and the unique index of a removed localized column is dropped by a quoted name. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused (reviews 2026-12-25)."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE (the column length of input, select and calculated value fields is free text), identifiers are quoted as one name (a key with a dot failed the class save up to v10.6.9) and the unique index of a removed localized column is dropped by a quoted name. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused. InheritanceHelper quotes every field name as one name: a structured table key with a backtick reached the SELECT of the inheritance update as an expression (on 10.6 shown with a direct call of the helper) (reviews 2026-12-25)."
         },
         {
             "vulnerability": {

@@ -114,7 +114,7 @@
                 {
                     "description": "CVE-2026-55634: allowlist for DataObject field names, quoted field-name DDL",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-                    "sha256": "dfa55fe10d4e196bad62d6dbd486edfeb46134529edc5c07962e4e30dd95de9a"
+                    "sha256": "b02953f0282b6fe7a5385cbe52d0ff74e9def55caa103c34eaa43c7971f24824"
                 },
                 {
                     "description": "CVE-2026-55072: anchored class id/name checks, builder guards, getById() refuses invalid stored ids, quoted class-id tables",
@@ -299,7 +299,7 @@
                 {
                     "description": "PD-2026-018: update-current-user accepts only the fields of the own-profile form",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-PD-2026-018-current-user-fields.patch",
-                    "sha256": "66b46f9d7d0104242d523b013a238300e59322d2cabaacdefe7c5e709bc69e9b"
+                    "sha256": "6c6e70bbfebe68fbf1e2517d4d30e775b71802db07520562374a46c53014a0e6"
                 },
                 {
                     "description": "CVE-2026-119791: only an admin can reset the two-factor secret of an admin user",

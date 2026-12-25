@@ -148,7 +148,7 @@
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
             "reason": "CVE-2026-55634 fixed by portadesign/pimcore-security-patches",
-            "notes": "Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE (the column length of input, select and calculated value fields is free text), identifiers are quoted as one name (a key with a dot failed the class save up to v10.6.9) and the unique index of a removed localized column is dropped by a quoted name. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused (reviews 2026-12-25)."
+            "notes": "Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE (the column length of input, select and calculated value fields is free text), identifiers are quoted as one name (a key with a dot failed the class save up to v10.6.9) and the unique index of a removed localized column is dropped by a quoted name. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused. InheritanceHelper quotes every field name as one name: a structured table key with a backtick reached the SELECT of the inheritance update as an expression (on 10.6 shown with a direct call of the helper) (reviews 2026-12-25)."
         },
         {
             "cve": "CVE-2026-55072",
@@ -785,7 +785,7 @@
             "status": "hardening",
             "package": "pimcore/pimcore",
             "patch": "patches/pimcore-PD-2026-018-current-user-fields.patch",
-            "notes": "UserController::updateCurrentUserAction() removed protected keys case-sensitively, the setters are looked up case-insensitively: any backend user could make themselves an admin with {\"Admin\": true}. Only the fields of the own-profile form are accepted now. UserController::updateAction() ignores the id, type and values keys of its data and refuses a save whose id or type changed: a user with the users permission passed the admin check on an ordinary user and saved over the row of an admin, also through a nested values key (reviews 2026-12-25).",
+            "notes": "UserController::updateCurrentUserAction() removed protected keys case-sensitively, the setters are looked up case-insensitively: any backend user could make themselves an admin with {\"Admin\": true}. Only the fields of the own-profile form are accepted now. UserController::updateAction() accepts only the keys the user and role forms send: a user with the users permission passed the admin check on an ordinary user and saved over the row of an admin through an id, type or nested values key, made the server open a path or URL through the image key and stored a raw password hash (reviews 2026-12-25).",
             "reason": "PD-2026-018: no public advisory; update-current-user accepts only the own-profile fields, privilege escalation of any backend user closed, Portadesign hardening, not listed in the VEX"
         }
     ]
