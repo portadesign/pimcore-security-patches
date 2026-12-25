@@ -94,6 +94,57 @@ final class UserUpdateTargetTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(['user', 'pd-sec-retyped'], [$stored['type'], $stored['firstname']]);
     }
 
+    /**
+     * @return array<string, array{string, int|string}>
+     */
+    public static function unlistedKeyProvider(): array
+    {
+        return [
+            'password, capitalized' => ['Password', 'random'],
+            'last login' => ['lastLogin', 12345],
+            'key bindings' => ['keyBindings', '[]'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unlistedKeyProvider')]
+    public function testUpdateIgnoresAKeyTheUserFormDoesNotSend(string $key, int|string $value): void
+    {
+        $this->update($this->target, []);
+        $before = $this->stored($this->target);
+
+        $this->update($this->target, [$key => 'random' === $value ? bin2hex(random_bytes(3)) : $value]);
+
+        $this->assertSame($before, $this->stored($this->target));
+    }
+
+    public function testUpdateOpensNoFileNamedInItsData(): void
+    {
+        $source = tempnam(sys_get_temp_dir(), 'pd-sec-image');
+        \assert(is_string($source));
+        file_put_contents($source, 'pd-sec-image');
+        $stored = sprintf('/user-image/user-%s.png', $this->target);
+        $storage = \Pimcore\Tool\Storage::get('admin');
+
+        try {
+            $this->update($this->target, ['image' => $source]);
+
+            $this->assertFalse($storage->fileExists($stored));
+        } finally {
+            unlink($source);
+
+            if ($storage->fileExists($stored)) {
+                $storage->delete($stored);
+            }
+        }
+    }
+
+    public function testControlUserManagerSetsPermissions(): void
+    {
+        $this->update($this->target, ['permission_assets' => true, 'permission_documents' => false, 'parentId' => 0]);
+
+        $this->assertSame('assets', $this->stored($this->target)['permissions']);
+    }
+
     public function testControlUserManagerUpdatesAUser(): void
     {
         $this->update($this->target, ['id' => $this->target, 'firstname' => 'Jane', 'email' => 'jane@example.test', 'active' => false]);

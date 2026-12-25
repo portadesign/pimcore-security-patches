@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-25T11:33:27Z",
-    "last_updated": "2026-12-25T11:33:27Z",
+    "timestamp": "2026-12-25T12:59:34Z",
+    "last_updated": "2026-12-25T12:59:34Z",
     "version": 13,
     "tooling": "pimcore-security-patches v11.5.5",
     "statements": [
@@ -77,7 +77,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE: date, datetime and date range fields take it from the class definition. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused (reviews 2026-12-25)."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE: date, datetime and date range fields take it from the class definition. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused. InheritanceHelper quotes every field name as one name: a structured table key with a backtick reached the SELECT of the inheritance update as an expression (reviews 2026-12-25)."
         },
         {
             "vulnerability": {

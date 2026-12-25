@@ -68,7 +68,7 @@
                 {
                     "description": "CVE-2026-55634: RCE via class definition field name",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-                    "sha256": "25c2b6f707f7925f07c18d970d7c0510cb0527ea22eddd578d2d8b62bd083bf9"
+                    "sha256": "69482b00915839d04c19d3e96d9d51fd09cadefd85081ce8051a33862601406c"
                 },
                 {
                     "description": "CVE-2026-11407: Twig sandbox bypass and reachable model getters",
@@ -230,7 +230,7 @@
                 {
                     "description": "PD-2026-018: update-current-user accepts only the fields of the own-profile form",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v11.5.5/patches/admin-ui-classic-bundle-PD-2026-018-current-user-fields.patch",
-                    "sha256": "5f5e76bc687bac68cd1c3ae694b1fa0beba9aa4908a4de0e03c8fe0774fbd873"
+                    "sha256": "07fb83eaa2c0832b792142f52c4b1c27b7428fdfc45d654b6e67ab7f30c8c4c1"
                 },
                 {
                     "description": "CVE-2026-119791: only an admin can reset the two-factor secret of an admin user",
