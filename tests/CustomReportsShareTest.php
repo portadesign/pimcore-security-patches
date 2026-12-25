@@ -207,6 +207,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         ];
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     #[\PHPUnit\Framework\Attributes\DataProvider('foreignExportProvider')]
     public function testDownloadOfForeignCsvIsDenied(string $kind): void
     {
@@ -217,6 +218,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(self::FOREIGN_CONTENT, file_get_contents($this->exportPath($name)));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     #[\PHPUnit\Framework\Attributes\DataProvider('foreignExportProvider')]
     public function testContinuingForeignCsvIsDeniedAndLeavesItUntouched(string $kind): void
     {
@@ -238,6 +240,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertTrue($report->isAccessibleByUser($admin));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     public function testControlOwnExportCanBeDownloaded(): void
     {
         $this->createReport(shareGlobally: true);
@@ -249,6 +252,7 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('plain', (string) file_get_contents($this->exportPath($name)));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('CVE-2026-119792')]
     public function testControlOwnExportCanBeContinued(): void
     {
         $this->createReport(shareGlobally: true);
@@ -421,8 +425,8 @@ final class CustomReportsShareTest extends \PHPUnit\Framework\TestCase
         $name = match ($kind) {
             'export-of-another-user' => $this->exportOfOtherUser(),
             'planted' => 'pd-sec-planted-' . bin2hex(random_bytes(4)) . '.csv',
-            'legacy-name' => 'report-export-pdsec' . bin2hex(random_bytes(4)) . '.csv',
-            'id-prefix' => 'report-export-' . $this->user->getId() . '0-pdsec' . bin2hex(random_bytes(4)) . '.csv',
+            'legacy-name' => 'report-export-' . bin2hex(random_bytes(8)) . '.csv',
+            'id-prefix' => 'report-export-' . $this->user->getId() . '0-' . bin2hex(random_bytes(8)) . '.csv',
         };
 
         file_put_contents($this->exportPath($name), self::FOREIGN_CONTENT);

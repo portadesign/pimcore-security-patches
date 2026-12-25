@@ -114,7 +114,7 @@
                 {
                     "description": "CVE-2026-55634: allowlist for DataObject field names, quoted field-name DDL",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-55634-class-field-name-rce.patch",
-                    "sha256": "ef4f06d151d290b2f045259b8b1a3f7f9425ba6e81abc00d9af474ffe401b046"
+                    "sha256": "b02953f0282b6fe7a5385cbe52d0ff74e9def55caa103c34eaa43c7971f24824"
                 },
                 {
                     "description": "CVE-2026-55072: anchored class id/name checks, builder guards, getById() refuses invalid stored ids, quoted class-id tables",
@@ -149,7 +149,7 @@
                 {
                     "description": "CVE-2026-11407: Twig sandbox policy for Text layouts, mails and print, thumbnail array guard, objectTypes allowlist, asset path arguments refused in the sandbox",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-11407-twig-sandbox.patch",
-                    "sha256": "d8f59ff58e1aab51203667e3ca70dff0c80aae95232c3ff52460b601670cdb95"
+                    "sha256": "a0ccbd7d82c313c49b7420c6e4ec5eb8922b6bf7992780a5de70b9e0d56687dc"
                 },
                 {
                     "description": "PD-2026-002: resent logged mails, the log summary mail and workflow notification template mails sent without template rendering, mail log keeps the sent subject",
@@ -244,7 +244,7 @@
                 {
                     "description": "CVE-2025-30166: sanitize HTML of the admin test mail",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2025-30166-test-mail-html.patch",
-                    "sha256": "13ea765dd130e0a6c65a365505791523d84e2aa2c61b3b2129d53dec31135054"
+                    "sha256": "9a68dc4cb0e27f8ee6e60d941fa43314e138598326244e2e05d1d75f94ff4312"
                 },
                 {
                     "description": "CVE-2023-46722, CVE-2023-5873: PDF preview response headers",
@@ -295,6 +295,16 @@
                     "description": "CVE-2026-134029: mail CSS embedding makes no HTTP request; own-host and relative stylesheets read from the web root only",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-134029-mail-css-ssrf.patch",
                     "sha256": "c47890fb144d13fa9bcf92ccf23d29be79b1cdbe3a45230f6a5ac34fb590bf45"
+                },
+                {
+                    "description": "PD-2026-018: update-current-user accepts only the fields of the own-profile form",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-PD-2026-018-current-user-fields.patch",
+                    "sha256": "6c6e70bbfebe68fbf1e2517d4d30e775b71802db07520562374a46c53014a0e6"
+                },
+                {
+                    "description": "CVE-2026-119791: only an admin can reset the two-factor secret of an admin user",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.9/patches/pimcore-CVE-2026-119791-2fa-reset-permission.patch",
+                    "sha256": "c0e036f54e3e54fffffc71620c945852d2985ce83a363bce6ae0c45bb4d7724b"
                 }
             ],
             "spomky-labs/otphp": [

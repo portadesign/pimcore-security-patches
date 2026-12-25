@@ -2,9 +2,9 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-23T17:57:34Z",
-    "last_updated": "2026-12-23T17:57:34Z",
-    "version": 11,
+    "timestamp": "2026-12-25T12:59:34Z",
+    "last_updated": "2026-12-25T12:59:34Z",
+    "version": 12,
     "tooling": "pimcore-security-patches v10.6.9",
     "statements": [
         {
@@ -155,7 +155,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-55634-class-field-name-rce.patch. Structured table row and column keys are free text and part of the column name, so the DDL and the localized view select quote every identifier (audit 2026-12-24). The column type is checked against the grammar of a MySQL data type before ALTER TABLE (the column length of input, select and calculated value fields is free text), identifiers are quoted as one name (a key with a dot failed the class save up to v10.6.9) and the unique index of a removed localized column is dropped by a quoted name. A type of a project field class with a comma, a parenthesis or a quote outside the list of the type itself is refused. InheritanceHelper quotes every field name as one name: a structured table key with a backtick reached the SELECT of the inheritance update as an expression (on 10.6 shown with a direct call of the helper) (reviews 2026-12-25)."
         },
         {
             "vulnerability": {
@@ -299,7 +299,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch. Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed."
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-11407-twig-sandbox.patch. Includes the 11.5 audit fix: asset methods that read a server path given as argument (handleEmbeddedMetaData, getXMPData, getEXIFData, getIPTCData, Image::getDimensions(), Video::getDurationFromBackend()) throw a SecurityError in the sandbox when a path is passed. retrieveSlugData() quotes the column names of its descriptor and getRelationData() the relation table built from the remote class id: both reached raw SQL from a sandboxed template and could read any table (audit 2026-12-24). The generic get() of data objects, field collection items and object bricks calls only a declared public instance method: object.get('ById', id) loaded any data object from a sandboxed template. getValueFromParent() of data objects and object brick items applies the same check (it reached static loaders, listings and the model factory with a chosen argument) and the model factory is a blocked class (reviews 2026-12-25)."
         },
         {
             "vulnerability": {
@@ -372,6 +372,31 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/pimcore-CVE-2026-45704-custom-reports-share.patch. Detail, data, chart, drill-down, CSV and newsletter report endpoints apply the report sharing rule; CSV files are bound to the user"
+        },
+        {
+            "vulnerability": {
+                "name": "CVE-2026-119792",
+                "aliases": [
+                    "PKSA-wgnz-rkqp-wqgr",
+                    "GHSA-55m9-6j4r-7gp5"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@10.6.9",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@10.6.9"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@v10.6.9",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@v10.6.9"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-45704-custom-reports-share.patch. CSV exports of custom reports are named report-export-<userId>-<random>.csv and only the owning user can continue or download them (403 otherwise). Fixed by the CVE-2026-45704 patch."
         },
         {
             "vulnerability": {
@@ -687,7 +712,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2023-5844-password-reuse.patch. New password equal to the current one is rejected, with old password and with reset token."
+            "status_notes": "Fixed by patches/pimcore-CVE-2023-5844-password-reuse.patch. New password equal to the current one is rejected, with old password and with reset token. The password key of update-current-user, which stored a hash without the old password, is refused by the field allowlist of PD-2026-018."
         },
         {
             "vulnerability": {
@@ -711,7 +736,7 @@
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/pimcore-CVE-2025-30166-test-mail-html.patch. HTML test-mail content is sanitized (forms, controls, scripts, style, frames, comments, event handlers, script URLs, risky style attributes removed) and text/html test mails are sent without template rendering."
+            "status_notes": "Fixed by patches/pimcore-CVE-2025-30166-test-mail-html.patch. HTML test-mail content is sanitized (forms, controls, scripts, style, frames, comments, event handlers, script URLs, risky style attributes removed) and text/html test mails are sent without template rendering. A doctype with markup in its identifiers or an internal subset is removed."
         },
         {
             "vulnerability": {
@@ -1511,6 +1536,31 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/scheb-2fa-bundle-GHSA-mm2v-6mcw-h2p4-is-authenticated-voter.patch. No CVE assigned. Backport of scheb/2fa bccf56321ded (MIT) to 5.13.2: TwoFactorAwareAuthenticatedVoter decorates security.access.authenticated_voter and denies IS_AUTHENTICATED for a TwoFactorToken (access_control roles IS_AUTHENTICATED, allow_if is_authenticated(), isGranted('IS_AUTHENTICATED')); other attributes go to the decorated voter, IS_AUTHENTICATED_FULLY, IS_AUTHENTICATED_REMEMBERED and roles were not affected. Legacy security system and authenticator manager. Pimcore 10.6.9's admin access_control uses ROLE_PIMCORE_USER and IS_AUTHENTICATED_2FA_IN_PROGRESS, not IS_AUTHENTICATED; project rules may. pimcore/pimcore 10.6.9 requires scheb/2fa-bundle ^5.10 and 5.13.2 is the last 5.x; upstream fixed it only in 7.17.0 and 8.10.0. See tests/ThirdParty/Scheb2fa*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "CVE-2026-119791",
+                "aliases": [
+                    "PKSA-d881-38h4-xzn5",
+                    "GHSA-gmcp-vr85-pj79"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@10.6.9",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@10.6.9"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/pimcore/pimcore@v10.6.9",
+                    "identifiers": {
+                        "purl": "pkg:composer/pimcore/pimcore@v10.6.9"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/pimcore-CVE-2026-119791-2fa-reset-permission.patch. UserController::reset2FaSecretAction() let every user with the users permission reset the two-factor secret of an admin. The advisory names admin-ui-classic-bundle; on 10.6 the same controller is part of pimcore/pimcore."
         }
     ]
 }
