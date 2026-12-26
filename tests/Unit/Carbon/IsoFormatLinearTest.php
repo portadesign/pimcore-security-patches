@@ -31,6 +31,7 @@ final class IsoFormatLinearTest extends CarbonTreeTestCase
             'isoFormat ka MMMM dddd' => ['isoFormat', 'MMMM dddd ', 2000, '', '', 'ka'],
             'translatedFormat ru F l' => ['translatedFormat', 'F l ', 2000, '', '', 'ru'],
             'translatedFormat ru F' => ['translatedFormat', 'F ', 1200, '', '', 'ru'],
+            'translatedFormat uk l' => ['translatedFormat', 'l ', 2000, '', '', 'uk'],
         ];
     }
 

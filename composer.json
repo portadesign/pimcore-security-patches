@@ -340,7 +340,7 @@
                 {
                     "description": "CVE-2026-141398: isoFormat() and translatedFormat() quadratic in the format length (backport of CarbonPHP/carbon c3ce3f3f1a9c, MIT)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.10/patches/nesbot-carbon-CVE-2026-141398-iso-format-linear.patch",
-                    "sha256": "be5314eb61d47342f4743945bdc9724d80e6724a37b363c6eb9df35b0c8f8900"
+                    "sha256": "4474e94f2d9b56ca5c7301a0544d4cc36f3acf2327c14bb3303c6b515df426b5"
                 },
                 {
                     "description": "CVE-2026-140253: CarbonInterval::fromString() quadratic in the number of parts (backport of CarbonPHP/carbon 2405a576007b, MIT)",
