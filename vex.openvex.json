@@ -2,10 +2,10 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-28T08:51:27Z",
-    "last_updated": "2026-12-28T08:51:27Z",
-    "version": 14,
-    "tooling": "pimcore-security-patches v10.6.11",
+    "timestamp": "2026-12-28T10:29:56Z",
+    "last_updated": "2026-12-28T10:29:56Z",
+    "version": 15,
+    "tooling": "pimcore-security-patches v10.6.12",
     "statements": [
         {
             "vulnerability": {
