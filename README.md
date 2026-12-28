@@ -17,7 +17,7 @@ bin/console cache:clear
 Commit `composer.json`, `composer.lock` and `patches.lock.json`. Every `composer install`/`update` verifies the patches and re-applies them when needed.
 
 - Composer 2.10+ blocks `pimcore/pimcore` and `nesbot/carbon` because of open advisories: put the `config.policy` part of `audit-ignore.json` into `composer.json` before `composer require`.
-- `nesbot/carbon` must be exactly 2.74.0 (`conflict` `<2.74.0 || >2.74.0` refuses every other version). Updating from v11.5.6 or older: copy the `config.policy` part of `audit-ignore.json` into `composer.json` first (Composer 2.10+ blocks `nesbot/carbon` 2.74.0 without PKSA-f7y1-63y2-26n7, PKSA-4m8w-st5d-6d84, PKSA-nd2j-dhbc-377c and PKSA-b3p7-s4gx-q5h5), then `composer update portadesign/pimcore-security-patches nesbot/carbon` and copy `config.audit.ignore` too.
+- `nesbot/carbon` must be exactly 2.74.0 (`conflict` `<2.74.0 || >2.74.0` refuses every other version). Updating from v11.5.6 or older: copy the `config.policy` part of `audit-ignore.json` into `composer.json` first (Composer 2.10+ blocks `nesbot/carbon` 2.74.0 without PKSA-f7y1-63y2-26n7, PKSA-4m8w-st5d-6d84, PKSA-nd2j-dhbc-377c and PKSA-b3p7-s4gx-q5h5), then `composer update portadesign/pimcore-security-patches nesbot/carbon --no-install`, `composer patches-relock` and `composer install`, and copy `config.audit.ignore` too. Both packages in one plain `composer update` fail with `No available patcher was able to apply patch`: the Carbon patch of the old release is still in `patches.lock.json` when Carbon 2.74.0 is installed; running `composer install` again recovers.
 - Project on `cweagans/composer-patches` 1.x: `composer remove cweagans/composer-patches`, delete `patches.lock.json`, then the steps above.
 
 ## Versions
