@@ -40,13 +40,9 @@ $payload = unserialize(data: (string) file_get_contents($payloadFile), options: 
 
 $date = static fn (array $row): \Carbon\Carbon => \Carbon\Carbon::parse($row['date'], 'UTC')->locale($row['locale']);
 
-$describeInterval = static fn (\Carbon\CarbonInterval $i): array => [$i->y, $i->m, $i->d, $i->h, $i->i, $i->s, $i->f, $i->invert, $i->spec()];
-
 $run = static fn (array $row): mixed => match ($row['kind']) {
     'isoFormat' => $date($row)->isoFormat(...$row['args']),
     'translatedFormat' => $date($row)->translatedFormat(...$row['args']),
-    'fromString' => $describeInterval(\Carbon\CarbonInterval::fromString(...$row['args'])),
-    'parseFromLocale' => $describeInterval(\Carbon\CarbonInterval::parseFromLocale(...$row['args'])),
 };
 
 $measure = static function (callable $call): float {
@@ -80,7 +76,7 @@ if ('corpus' === $mode) {
         $timings = [];
         foreach (['small' => $row['n'], 'large' => $row['n'] * 4] as $label => $size) {
             $input = $row['prefix'] . str_repeat($row['unit'], $size) . $row['suffix'];
-            $call = static fn (): mixed => $run(['args' => [$input, ...$row['extra']]] + $row);
+            $call = static fn (): mixed => $run(['args' => [$input]] + $row);
             $timings[$label] = $measure($call);
         }
         $result[$id] = $timings;
@@ -88,7 +84,7 @@ if ('corpus' === $mode) {
 }
 
 file_put_contents($resultFile, serialize([
-    'loadedFrom' => (new \ReflectionClass(\Carbon\CarbonInterval::class))->getFileName(),
+    'loadedFrom' => (new \ReflectionClass(\Carbon\Carbon::class))->getFileName(),
     'data' => $result,
 ]));
 PHP;
@@ -169,7 +165,7 @@ PHP;
     }
 
     /**
-     * @param array{kind: string, prefix: string, unit: string, suffix: string, n: int, extra: list<mixed>, locale: string, date: string} $row
+     * @param array{kind: string, prefix: string, unit: string, suffix: string, n: int, locale: string, date: string} $row
      */
     protected static function growthRatio(string $tree, array $row): float
     {
@@ -179,9 +175,9 @@ PHP;
     }
 
     /**
-     * @return array{kind: string, prefix: string, unit: string, suffix: string, n: int, extra: list<mixed>, locale: string, date: string}
+     * @return array{kind: string, prefix: string, unit: string, suffix: string, n: int, locale: string, date: string}
      */
-    protected static function row(string $kind, string $unit, int $n, string $prefix = '', string $suffix = '', string $locale = 'en'): array
+    protected static function row(string $kind, string $unit, int $n, string $prefix, string $suffix, string $locale): array
     {
         return [
             'kind' => $kind,
@@ -189,7 +185,6 @@ PHP;
             'unit' => $unit,
             'suffix' => $suffix,
             'n' => $n,
-            'extra' => 'parseFromLocale' === $kind ? [$locale] : [],
             'locale' => $locale,
             'date' => '2020-01-01 12:34:56',
         ];
