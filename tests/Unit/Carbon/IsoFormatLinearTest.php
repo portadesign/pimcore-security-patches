@@ -58,6 +58,24 @@ final class IsoFormatLinearTest extends CarbonTreeTestCase
         self::assertSame(['ok' => 'Wednesday 1. January 2020 12:34'], $patched['translatedFormat|2020-01-01 12:34:56|en|' . bin2hex('l j. F Y H:i')]);
     }
 
+    public function testNamesWithoutFormatStayStandalone(): void
+    {
+        $names = ['monthName', 'shortMonthName', 'dayName', 'shortDayName', 'minDayName'];
+        $corpus = self::dateCorpus(
+            kind: 'get',
+            dates: ['2020-01-01 12:34:56'],
+            locales: ['ru', 'uk', 'be', 'ka', 'pl', 'hr', 'el', 'lt', 'ca', 'hy', 'en'],
+            calls: array_map(static fn (string $name): array => [$name, [$name]], $names),
+        );
+
+        $pristine = self::runChild(tree: self::pristineTree(), mode: 'corpus', payload: $corpus);
+        $patched = self::runChild(tree: self::patchedTree(self::PATCH), mode: 'corpus', payload: $corpus);
+
+        self::assertSame($pristine, $patched);
+        self::assertSame(['ok' => 'январь'], $patched['get|2020-01-01 12:34:56|ru|monthName']);
+        self::assertSame(['ok' => 'среда'], $patched['get|2020-01-01 12:34:56|ru|dayName']);
+    }
+
     /**
      * @return array<string, array<string, mixed>>
      */
