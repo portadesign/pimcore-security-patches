@@ -43,6 +43,7 @@ $date = static fn (array $row): \Carbon\Carbon => \Carbon\Carbon::parse($row['da
 $run = static fn (array $row): mixed => match ($row['kind']) {
     'isoFormat' => $date($row)->isoFormat(...$row['args']),
     'translatedFormat' => $date($row)->translatedFormat(...$row['args']),
+    'get' => $date($row)->get(...$row['args']),
 };
 
 $measure = static function (callable $call): float {
