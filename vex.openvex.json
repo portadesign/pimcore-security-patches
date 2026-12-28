@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-26T10:03:32Z",
-    "last_updated": "2026-12-26T10:03:32Z",
+    "timestamp": "2026-12-28T08:51:34Z",
+    "last_updated": "2026-12-28T08:51:34Z",
     "version": 14,
     "tooling": "pimcore-security-patches v11.5.6",
     "statements": [
@@ -812,20 +812,20 @@
             },
             "products": [
                 {
-                    "@id": "pkg:composer/nesbot/carbon@2.73.0",
+                    "@id": "pkg:composer/nesbot/carbon@2.74.0",
                     "identifiers": {
-                        "purl": "pkg:composer/nesbot/carbon@2.73.0"
+                        "purl": "pkg:composer/nesbot/carbon@2.74.0"
                     }
                 },
                 {
-                    "@id": "pkg:composer/nesbot/carbon@v2.73.0",
+                    "@id": "pkg:composer/nesbot/carbon@v2.74.0",
                     "identifiers": {
-                        "purl": "pkg:composer/nesbot/carbon@v2.73.0"
+                        "purl": "pkg:composer/nesbot/carbon@v2.74.0"
                     }
                 }
             ],
             "status": "fixed",
-            "status_notes": "Fixed by patches/nesbot-carbon-CVE-2026-141398-iso-format-linear.patch. Backport of the upstream fix (CarbonPHP/carbon c3ce3f3f1a9c, 9d9aa8d50089, MIT) to 2.73.0: isoFormat() and translatedFormat() are linear in the format length in every locale. translatedFormat() takes an escaped character whole, unlike upstream, which cut it after one byte and changed month forms (ru 'j\\в F'). Addition beyond upstream (own work, MIT): getTranslatedFormByRegExp() keeps the match per regexp (at most 16) and the uk weekdays closure the noun case of the last format (both with the string of the current call, so a repeated call with the same format stays linear), so locales with months_regexp/weekdays_regexp (be, ca, el, hr, hy, ka, lt, pl, ru, uk), still quadratic in 3.15.2, no longer rescan the format per month or day name. Output unchanged for valid UTF-8; invalid UTF-8: invalid bytes in the format are copied to the output unchanged and the format characters after them are interpreted, the same on every supported PHP version (bytes on both sides of a dropped escaping backslash or [/] can join into one character); 2.73.0 handled invalid bytes differently per PHP version. In translatedFormat() for uk/uk_UA an invalid byte anywhere in the format gives the weekday (l) the nominative: the uk rule is a /u regexp, which fails on invalid UTF-8 (3.15.2 does the same)."
+            "status_notes": "Fixed by patches/nesbot-carbon-CVE-2026-141398-name-regexp-cache.patch. nesbot/carbon 2.74.0 carries the upstream fix of the isoFormat() and translatedFormat() format reader, but still scans the whole format once per month or day name token in the locales with a months_regexp or weekdays_regexp (be, ca, el, hr, hy, ka, lt, pl, ru, uk and their regional variants) and in the uk weekdays closure, which keeps those locales quadratic. The patch (own work, MIT) keeps the match per regexp in getTranslatedFormByRegExp() and the noun case of the last format in the uk weekdays closure, both with the string of the current call. Output of 2.74.0 unchanged."
         },
         {
             "vulnerability": {
@@ -837,20 +837,71 @@
             },
             "products": [
                 {
-                    "@id": "pkg:composer/nesbot/carbon@2.73.0",
+                    "@id": "pkg:composer/nesbot/carbon@2.74.0",
                     "identifiers": {
-                        "purl": "pkg:composer/nesbot/carbon@2.73.0"
+                        "purl": "pkg:composer/nesbot/carbon@2.74.0"
                     }
                 },
                 {
-                    "@id": "pkg:composer/nesbot/carbon@v2.73.0",
+                    "@id": "pkg:composer/nesbot/carbon@v2.74.0",
                     "identifiers": {
-                        "purl": "pkg:composer/nesbot/carbon@v2.73.0"
+                        "purl": "pkg:composer/nesbot/carbon@v2.74.0"
                     }
                 }
             ],
-            "status": "fixed",
-            "status_notes": "Fixed by patches/nesbot-carbon-CVE-2026-140253-interval-from-string-linear.patch. Backport of the upstream fix (CarbonPHP/carbon 2405a576007b, MIT) to 2.73.0: CarbonInterval::fromString() and parseFromLocale() are linear in the number of parts."
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_present",
+            "impact_statement": "Fixed upstream in nesbot/carbon 2.74.0 (CarbonPHP/carbon pull request 198, listed in the 2.74.0 release notes): CarbonInterval::fromString() reads the parts by index. The range of the PKSA feed (>=1.25.0,<=3.15.1) still covers 2.74.0. This package refuses every other Carbon version."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-3hfg-7jjg-93f8",
+                "aliases": [
+                    "PKSA-nd2j-dhbc-377c"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/nesbot/carbon@2.74.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@2.74.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/nesbot/carbon@v2.74.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@v2.74.0"
+                    }
+                }
+            ],
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_present",
+            "impact_statement": "Fixed upstream in nesbot/carbon 2.74.0 (CarbonPHP/carbon commit 4c4541846e76, listed in the 2.74.0 release notes): CarbonInterval::createFromFormat() no longer slices the format and the interval per character. The range of the PKSA feed (<3.17.0) still covers 2.74.0. This package refuses every other Carbon version."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-5cvh-686p-h46c",
+                "aliases": [
+                    "PKSA-b3p7-s4gx-q5h5"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/nesbot/carbon@2.74.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@2.74.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/nesbot/carbon@v2.74.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/nesbot/carbon@v2.74.0"
+                    }
+                }
+            ],
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_present",
+            "impact_statement": "The advisory names 3.16.1 as the only affected release: translateTimeString() of nesbot/carbon 2.74.0 has no read of the text before each match. The range of the PKSA feed (<3.17.0) still covers 2.74.0. This package refuses every other Carbon version."
         },
         {
             "vulnerability": {

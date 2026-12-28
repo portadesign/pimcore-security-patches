@@ -1,6 +1,6 @@
 # pimcore-security-patches
 
-Security patches for `pimcore/pimcore` 11.5.4–11.5.14.1, `pimcore/admin-ui-classic-bundle` 1.7.6–1.7.16 and `nesbot/carbon` 2.73.0, applied by [cweagans/composer-patches](https://github.com/cweagans/composer-patches) 2.
+Security patches for `pimcore/pimcore` 11.5.4–11.5.14.1, `pimcore/admin-ui-classic-bundle` 1.7.6–1.7.16 and `nesbot/carbon` 2.74.0, applied by [cweagans/composer-patches](https://github.com/cweagans/composer-patches) 2.
 
 ## Install
 
@@ -17,7 +17,7 @@ bin/console cache:clear
 Commit `composer.json`, `composer.lock` and `patches.lock.json`. Every `composer install`/`update` verifies the patches and re-applies them when needed.
 
 - Composer 2.10+ blocks `pimcore/pimcore` and `nesbot/carbon` because of open advisories: put the `config.policy` part of `audit-ignore.json` into `composer.json` before `composer require`.
-- `nesbot/carbon` must be exactly 2.73.0 (`conflict` `<2.73.0 || >2.73.0` refuses 2.72.x and any later 2.73.x or 2.74+): `composer update nesbot/carbon` first if the project is on 2.72.x.
+- `nesbot/carbon` must be exactly 2.74.0 (`conflict` `<2.74.0 || >2.74.0` refuses every other version). Updating from v11.5.6 or older: copy the `config.policy` part of `audit-ignore.json` into `composer.json` first (Composer 2.10+ blocks `nesbot/carbon` 2.74.0 without PKSA-f7y1-63y2-26n7, PKSA-4m8w-st5d-6d84, PKSA-nd2j-dhbc-377c and PKSA-b3p7-s4gx-q5h5), then `composer update portadesign/pimcore-security-patches nesbot/carbon` and copy `config.audit.ignore` too.
 - Project on `cweagans/composer-patches` 1.x: `composer remove cweagans/composer-patches`, delete `patches.lock.json`, then the steps above.
 
 ## Versions
@@ -29,7 +29,7 @@ One branch and one tag series per Pimcore line; the version is the line: `^11.5`
 | 10.6.x | `10.6` | `v10.6.<n>` | `^10.6` |
 | 11.5.x | `11.5` | `v11.5.<n>` | `^11.5` |
 
-The `11.5` line also patches `nesbot/carbon` 2.73.0, the Carbon version Pimcore 11.5 installs, and refuses any other Carbon version.
+The `11.5` line also patches `nesbot/carbon` 2.74.0, the newest Carbon 2 release, and refuses any other Carbon version. Carbon 2.74.0 is the upstream release that fixes CVE-2026-140253 (`CarbonInterval::fromString()`), GHSA-3hfg-7jjg-93f8 (`CarbonInterval::createFromFormat()`) and GHSA-wmq3-qcp5-6wrg (callable execution in `CarbonPeriod` unserialization); GHSA-5cvh-686p-h46c (`translateTimeString()`) names 3.16.1 as the only affected release. The Packagist feed still lists 2.74.0 for CVE-2026-141398, CVE-2026-140253, GHSA-3hfg-7jjg-93f8 and GHSA-5cvh-686p-h46c: `audit-ignore.json` carries the four ids and `vex.openvex.json` the reason for each.
 
 `portadesign/pimcore-11-security-patches` v1.0.x is superseded. Migration from it:
 
@@ -75,8 +75,7 @@ composer require portadesign/pimcore-security-patches:^11.5
 | PD-2026-012 (no CVE, hardening) | admin-ui-classic-bundle | Notes grid filter: property must be a `notes` column (else 400) and is quoted in the date equality branch; `QueryParams::getFilterCondition()` quotes the date property |
 | CVE-2026-119791 | admin-ui-classic-bundle | Only an admin can reset the two-factor secret of an admin user (403 otherwise) |
 | PD-2026-018 (no CVE, hardening) | admin-ui-classic-bundle | `update-current-user` accepts only the fields of the own-profile form; `Admin`, `Roles` or `Permissions` with another letter case passed the old key removal, and `password` skipped the old password; `update` of another user accepts only the keys the user and role forms send (a user with the `users` permission could save over the row of an admin, make the server open a path or URL through `image` and store a raw password hash) |
-| CVE-2026-141398 | nesbot/carbon | `isoFormat()` and `translatedFormat()` read the format byte by byte and expand macro-formats (`L`, `LLLL`, `LT`, …) without splicing them back into the format: linear in the format length in every locale. Output unchanged for valid UTF-8 (the `th`/`lo` `LLLL` quirk included); invalid UTF-8: invalid bytes in a format are copied to the output unchanged and the format characters after them are interpreted, the same on every supported PHP version (bytes on both sides of a dropped escaping backslash or `[`/`]` can join into one character); 2.73.0 handled invalid bytes differently per PHP version. In `translatedFormat()` for `uk`/`uk_UA` an invalid byte anywhere in the format gives the weekday (`l`) the nominative: the `uk` rule is a `/u` regexp, which fails on invalid UTF-8 (3.15.2 does the same). Backport of the upstream 3.15.2 fix (CarbonPHP/carbon `c3ce3f3f1a9c`, `9d9aa8d50089`, MIT, © Brian Nesbitt), adapted to 2.73.0. `translatedFormat()` takes an escaped character whole (upstream cuts it after one byte, so ru `j\в F` gave `15в август` instead of `15в августа`). Addition beyond upstream (own work, MIT): `getTranslatedFormByRegExp()` keeps the match per regexp (at most 16) and the `uk` weekdays closure the noun case of the last format (both with the string of the current call, so a repeated call with the same format stays linear), so month and day names in locales with a `months_regexp`/`weekdays_regexp` (be, ca, el, hr, hy, ka, lt, pl, ru, uk), also alternating in one format, no longer rescan the format per token; 3.15.2 is still quadratic there |
-| CVE-2026-140253 | nesbot/carbon | `CarbonInterval::fromString()` and `parseFromLocale()` read the parts by index instead of `array_shift()`: linear in the number of parts. Literal backport of the upstream 3.15.2 fix (CarbonPHP/carbon `2405a576007b`, MIT, © Brian Nesbitt) |
+| CVE-2026-141398 | nesbot/carbon | `nesbot/carbon` 2.74.0 carries the upstream fix of the `isoFormat()` and `translatedFormat()` format reader, but still scans the whole format once per month or day name token in the locales with a `months_regexp` or `weekdays_regexp` (`be`, `ca`, `el`, `hr`, `hy`, `ka`, `lt`, `pl`, `ru`, `uk` and their regional variants) and in the `uk` weekdays closure, which keeps those locales quadratic in the format length. `getTranslatedFormByRegExp()` keeps the match per regexp and the `uk` closure the noun case of the last format, both with the string of the current call, so a repeated call with the same format stays linear too. Output of 2.74.0 unchanged. Own work, MIT (the patched files are MIT, © Brian Nesbitt) |
 
 All patches are verified on 11.5.4, 11.5.14.1 / 1.7.6, 1.7.16. Each patch file starts with a header (CVE, advisory, verified versions, summary).
 
@@ -106,7 +105,7 @@ Without `vendor/` in CI, copy `vex.openvex.json` into the project and point `TRI
 
 ## Maintain
 
-- `./verify.sh [pimcore-tag] [admin-ui-tag]`: every patch applies to pristine release tarballs, `nesbot/carbon` 2.73.0 included (needs `gh`); CI runs it on push and weekly.
+- `./verify.sh [pimcore-tag] [admin-ui-tag]`: every patch applies to pristine release tarballs, `nesbot/carbon` 2.74.0 included (needs `gh`); CI runs it on push and weekly.
 - New patch: failing test in `tests/`, patch with header, entry in `extra.patches`, table row, `./verify.sh`.
 - Status in `advisories.json`; `php bin/build-vex.php` regenerates `vex.openvex.json` and `audit-ignore.json`.
 - Release: `./release.sh <line>.<n> [--dry-run]` on the line branch (e.g. `11.5.0` on `11.5`). Needs a clean tree, runs the unit tests and `verify.sh` for every combination in `.github/workflows/verify.yml`, pins patch URLs to the tag, syncs `sha256`, rebuilds the VEX, commits, tags and pushes branch and tag over SSH; fast-forwards `main` when this is the newest line.

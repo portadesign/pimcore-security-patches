@@ -3,7 +3,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 pimcore_tag=${1:-v11.5.14.1}
 admin_tag=${2:-v1.7.16}
-carbon_tag=2.73.0
+carbon_tag=2.74.0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fetch() { mkdir -p "$3" && gh api "repos/$1/tarball/$2" | tar xz --strip-components=1 -C "$3"; }
