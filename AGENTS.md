@@ -67,6 +67,16 @@ Exception: a fix published by a third-party upstream under MIT or another permis
 - `tests/Unit/Carbon`: copy `vendor/nesbot/carbon` (2.74.0, unpatched) into a temp tree, apply the Carbon patch with `git apply` and compare growth ratios (4x input, limit 8) and output corpora of the pristine and the patched tree in child PHP processes. Timing based: run them on an idle machine. The rows `translatedFormat ru F l` and `translatedFormat uk l` time a repeated call with the same format; a copy of the format kept from an earlier call shows only on PHP 8.3 (ratio 11 to 12 with the v10.6.10 patch), PHP 8.1 compares equal strings about 15 times faster (both measured on arm64) and stays under the limit, so run `IsoFormatLinearTest` on PHP 8.3 too after a change to that patch. Since 2026-12-28 the pristine tree is 2.74.0: its eight growth rows measure 9 to 16 on PHP 8.1 and 8.3 and 4 with the patch, and the patch changes no output, invalid UTF-8 included (`testOutputMatchesPristine`). Counts (2026-12-28, PHP 8.1.34): the whole unit suite 52 tests, 209 assertions, green, about 1 minute; 10 of them Carbon tests, whose 8 growth rows each assert the pristine ratio above the limit and the patched one below. `testNamesWithoutFormatStayStandalone` covers the name getters read without a format (`monthName`, `dayName`, …): a patch that loses the `!$context` branch changes them and no other Carbon test notices.
 - `composer phpstan` must be clean.
 
+## Building a patch
+
+Owner rules of 2026-12-30. They shorten the work; none of them drops a check.
+
+1. Audit the tests while the patch is built. The tester works on its own copy of the tree and proves every condition the patch adds by mutation as soon as the condition exists: without the condition a test must go red. A condition no test catches gets a test in the same round or a line in Open items; it does not wait for the reviewer.
+2. A backport (see Provenance, only after the `license-check` gate allows it) takes upstream's tests for the fix together with the fix, when their licence allows that too and with its notice kept, and reads the whole commit range between the patched version and the fixed release: each commit is ported or named in Provenance with the reason it is left out. A fix is never picked by the commit its advisory links alone.
+3. No test or assertion counts in this file. The run prints them; this file names the command, the classes and what a red row proves. Counts already here are dated records of one run: do not update them and add no new ones.
+4. Heavy checks run once, on the final tree: `verify.sh`, the timed test classes (one at a time), the unit suite, `composer phpstan` and a clean install in a project. During the rounds run only the test group of the advisory at hand. Any change after the heavy checks repeats them.
+5. Keep the test hosts between rounds and sessions, in a directory a restart or a temp cleanup does not clear, and reuse a host that exists. The lines and separate advisories are independent: build them in parallel, each in its own worktree and host. Timed tests are the exception: one at a time.
+
 ## Settled decisions
 
 - Every advisory that affects 10.6.9 is patched; nothing is accepted or skipped. WebDAV must stay fully functional, no proxy precondition (owner decision 2026-11-03).
