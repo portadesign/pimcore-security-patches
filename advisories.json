@@ -776,6 +776,16 @@
             "reason": "GHSA-h4xg-j933-pgfw not affected: league/html-to-markdown 4.10.0 has no TableConverter"
         },
         {
+            "cve": "GHSA-pgg8-xfc5-wqqr",
+            "ghsa": "GHSA-pgg8-xfc5-wqqr",
+            "pksa": "PKSA-3k8m-1cnv-963c",
+            "status": "fixed",
+            "package": "league/html-to-markdown",
+            "patch": "patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
+            "reason": "GHSA-pgg8-xfc5-wqqr fixed by portadesign/pimcore-security-patches",
+            "notes": "No CVE assigned (repository advisory of thephpleague/html-to-markdown, affected <= 5.2.10, fixed in 5.2.11). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fixes of 5.2.9 to 5.2.11 (MIT) to 4.10.0: escaped code and link text could become live HTML or another link in Markdown parsers that do not follow the CommonMark specification. The output is that of 5.2.11, checked by a differential run: every other change to it since 4.10.0 is included as well (list indentation, <hr>, blank lines, escaping, emphasis), because each one left out let a parser show live code; only TableConverter and strip_placeholder_links are missing, which 4.10.0 does not have. Some code stays live in Markdown Extra, in cebe/markdown and in parsers without fenced code on 5.2.11 too."
+        },
+        {
             "cve": "PD-2026-016",
             "pksa": null,
             "status": "hardening",

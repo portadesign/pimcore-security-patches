@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-30T10:24:56Z",
-    "last_updated": "2026-12-30T10:24:56Z",
+    "timestamp": "2026-12-30T16:18:50Z",
+    "last_updated": "2026-12-30T16:18:50Z",
     "version": 16,
     "tooling": "pimcore-security-patches v10.6.13",
     "statements": [
@@ -1587,6 +1587,30 @@
             "status": "not_affected",
             "justification": "vulnerable_code_not_present",
             "impact_statement": "league/html-to-markdown 4.10.0 has no TableConverter (added in 5.0.0; no src/Converter/TableConverter.php and no match for TableConverter in the package), and the backport patch does not add one. The advisory is about table captions and column alignments TableConverter keeps after convert(); td, tr, table and caption go through DefaultConverter, which keeps nothing between documents: a <caption> converted first does not appear in the next document of the same HtmlConverter. The advisory lists the affected range as >=5.0.0 <=5.2.7."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-pgg8-xfc5-wqqr",
+                "aliases": [
+                    "PKSA-3k8m-1cnv-963c"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned (repository advisory of thephpleague/html-to-markdown, affected <= 5.2.10, fixed in 5.2.11). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fixes of 5.2.9 to 5.2.11 (MIT) to 4.10.0: escaped code and link text could become live HTML or another link in Markdown parsers that do not follow the CommonMark specification. The output is that of 5.2.11, checked by a differential run: every other change to it since 4.10.0 is included as well (list indentation, <hr>, blank lines, escaping, emphasis), because each one left out let a parser show live code; only TableConverter and strip_placeholder_links are missing, which 4.10.0 does not have. Some code stays live in Markdown Extra, in cebe/markdown and in parsers without fenced code on 5.2.11 too."
         },
         {
             "vulnerability": {

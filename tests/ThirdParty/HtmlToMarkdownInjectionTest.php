@@ -160,7 +160,7 @@ final class HtmlToMarkdownInjectionTest extends \PHPUnit\Framework\TestCase
     {
         $markdown = self::convert(html: '<!-- a --><!-- b --><html><body><p>x</p></body></html><!-- c -->', options: ['preserve_comments' => true]);
 
-        self::assertSame('<!-- a --><!-- b --><!-- c -->x', $markdown);
+        self::assertSame("<!-- a -->\n\n<!-- b -->\n\n<!-- c -->\n\nx", $markdown);
     }
 
     /**
@@ -274,7 +274,7 @@ final class HtmlToMarkdownInjectionTest extends \PHPUnit\Framework\TestCase
             'link syntax in a div, strip_tags' => ['<div>[click me](' . $js . ')</div>', ['strip_tags' => true], '\[click me\](' . $js . ')'],
             'link syntax in a div after a block' => ['<div><p>Hello</p>[click me](' . $js . ')</div>', [], "<div>Hello\n\n&#91;click me&#93;(" . $js . ')</div>'],
             'link text closed by a kept div' => ['<a href="u"><div>x](' . $js . ')</div></a>', [], '[<div>x&#93;(' . $js . ')</div>](u)'],
-            'link text closed by a stripped div' => ['<a href="u"><div>x](' . $js . ')</div></a>', ['strip_tags' => true], '[x\](' . $js . ')](u)'],
+            'link text closed by a stripped div' => ['<a href="u"><div>x](' . $js . ')</div></a>', ['strip_tags' => true], '[x&#93;(' . $js . ')](u)'],
             'reference definition in a div, strip_tags' => ['<div>[x]: ' . $js . '</div><div>[x]</div>', ['strip_tags' => true], '\[x\]: ' . $js . "\n\n" . '\[x\]'],
             'link syntax in a div inside bold' => ['<b><div>[x](' . $js . ')</div></b>', [], '**<div>&#91;x&#93;(' . $js . ')</div>**'],
         ];

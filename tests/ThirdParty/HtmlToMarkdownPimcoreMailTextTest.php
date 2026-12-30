@@ -27,10 +27,8 @@ final class HtmlToMarkdownPimcoreMailTextTest extends \PHPUnit\Framework\TestCas
             'image' => '<p><img src="https://example.com/logo.png" alt="Company logo"> <img src="/var/assets/a.jpg" alt="Photo" title="A photo"></p>',
             'table' => '<table border="0" cellpadding="4"><tr><th>Item</th><th>Qty</th></tr><tr><td>Chair</td><td>2</td></tr></table><p>Total: 2</p>',
             'emphasis and breaks' => '<p><strong>Name:</strong> Alex<br><em>Note:</em> call back<br>Thanks</p>',
-            'layout divs and spans' => '<div class="header"><span style="color:#333">Hello</span> customer</div><div><p>Body text</p></div>',
             'blockquote and hr' => '<blockquote><p>Quoted reply</p></blockquote><hr><p>Footer</p>',
             'pre and code' => '<p>Your code: <code>ABC-123</code></p><pre>line 1' . "\n" . 'line 2</pre>',
-            'full mail document' => '<!DOCTYPE html><html><head><title>Mail</title><style>p{color:red}</style></head><body><h1>Hi Alex</h1><p>Your <a href="https://example.com/reset?token=abc">password reset link</a>.</p><ul><li>valid 24 h</li></ul></body></html>'
         ];
         $text = [
             'headings' => 'Order confirmation
@@ -51,7 +49,7 @@ Thank you for your order.',
 2. Two
 
 - Three
-  - Nested',
+    - Nested',
             'ordered start' => '3. Three
 4. Four',
             'image' => '![Company logo](https://example.com/logo.png) ![Photo](/var/assets/a.jpg "A photo")',
@@ -61,12 +59,9 @@ Total: 2',
             'emphasis and breaks' => '**Name:** Alex  
 *Note:* call back  
 Thanks',
-            'layout divs and spans' => '<div class="header"><span style="color:#333">Hello</span> customer</div><div>Body text
-
-</div>',
             'blockquote and hr' => '> Quoted reply
 
-- - - - - -
+---
 
 Footer',
             'pre and code' => 'Your code: `ABC-123`
@@ -75,13 +70,7 @@ Footer',
 line 1
 line 2
 ```',
-            'full mail document' => '<title>Mail</title><style>p{color:red}</style></head><body>Hi Alex
-=======
-
-Your [password reset link](https://example.com/reset?token=abc).
-
-- valid 24 h',
-];
+        ];
 
         $rows = [];
         foreach ($html as $name => $body) {
@@ -102,20 +91,55 @@ Your [password reset link](https://example.com/reset?token=abc).
         self::assertSame($expected, $converter->convert($html));
     }
 
-    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
-    public function testListInAnOrderedItemIsIndentedToTheEndOfItsMarker(): void
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function mailBodyWithKeptTagsProvider(): array
+    {
+        return [
+            'layout divs and spans' => ['<div class="header"><span style="color:#333">Hello</span> customer</div><div><p>Body text</p></div>', "<div class=\"header\"><span style=\"color:#333\">Hello</span> customer</div>\n\n<div>Body text\n\n</div>"],
+            'full mail document' => ['<!DOCTYPE html><html><head><title>Mail</title><style>p{color:red}</style></head><body><h1>Hi Alex</h1><p>Your <a href="https://example.com/reset?token=abc">password reset link</a>.</p><ul><li>valid 24 h</li></ul></body></html>', "<title>Mail</title>\n<style>p{color:red}</style>\n</head><body>Hi Alex\n=======\n\nYour [password reset link](https://example.com/reset?token=abc).\n\n- valid 24 h"],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-pgg8-xfc5-wqqr')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('mailBodyWithKeptTagsProvider')]
+    public function testKeptTagsInAPlainTextMailBodyStandOnTheirOwn(string $html, string $expected): void
     {
         $converter = new \League\HTMLToMarkdown\HtmlConverter();
+        $converter->getConfig()->merge(['ignore_errors' => true]);
 
-        self::assertSame("1. One\n2. Two\n   - Nested", $converter->convert('<ol><li>One</li><li>Two<ul><li>Nested</li></ul></li></ol>'));
+        self::assertSame($expected, $converter->convert($html));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-pgg8-xfc5-wqqr')]
+    public function testErrorHandlingOfLibxmlIsLeftAsItWas(): void
+    {
+        $previous = libxml_use_internal_errors(false);
+
+        try {
+            (new \League\HTMLToMarkdown\HtmlConverter())->convert('<p>a</b></p>');
+
+            self::assertFalse(libxml_use_internal_errors(false));
+        } finally {
+            libxml_use_internal_errors($previous);
+        }
     }
 
     #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
-    public function testRuleAtTheStartOfABulletItemStaysInTheItem(): void
+    public function testListInAnOrderedItemIsIndentedByFourColumns(): void
     {
         $converter = new \League\HTMLToMarkdown\HtmlConverter();
 
-        self::assertSame("- ___\n  \n  a\n- b", $converter->convert('<ul><li><hr>a</li><li>b</li></ul>'));
+        self::assertSame("1. One\n2. Two\n    - Nested", $converter->convert('<ol><li>One</li><li>Two<ul><li>Nested</li></ul></li></ol>'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-qwh3-w46j-mj7q')]
+    public function testRuleAtTheStartOfABulletItemIsReadInPlaceOfTheItem(): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+
+        self::assertSame("- ---\n    \n    a\n- b", $converter->convert('<ul><li><hr>a</li><li>b</li></ul>'));
     }
 
     #[\PHPUnit\Framework\Attributes\Group('PD-2026-016')]
@@ -126,6 +150,6 @@ Your [password reset link](https://example.com/reset?token=abc).
 
         $text = $converter->convert('<!-- Mail template v2 --><!DOCTYPE html><html><head><title>Mail</title></head><body><h1>Hi Alex</h1><p>Text</p></body></html><!-- end -->');
 
-        self::assertSame("<title>Mail</title></head><body>Hi Alex\n=======\n\nText", $text);
+        self::assertSame("<title>Mail</title>\n</head><body>Hi Alex\n=======\n\nText", $text);
     }
 }
