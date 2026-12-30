@@ -1,0 +1,173 @@
+Advisory: GHSA-9h5m-6mj8-8r36 (PKSA-drj8-zmg7-q2hs), GHSA-gqww-hx7q-rvqm (PKSA-q5t3-8g8c-p7t9), GHSA-8fc8-4g95-gg3h (PKSA-vkg8-98zx-4wms), no CVE
+Package: egulias/email-validator
+Verified: 3.2.6
+Summary: The three advisory fixes in one cumulative patch, because two of them change adjacent lines of DomainPart::doParseDomainPart(); each part is described by its Summary and Upstream line
+Summary GHSA-9h5m-6mj8-8r36: DomainPart::doParseDomainPart() returned the domain-literal result from inside its loop, so nothing read what followed the closing bracket and RFCValidation and MessageIDValidation accepted any bytes there, CR LF and a second SMTP command included. The parser now moves past the bracket and refuses the address (ExpectingATEXT) unless the input ends there.
+Summary GHSA-gqww-hx7q-rvqm: A CR LF that is not followed by a space or a tab was accepted inside a comment, a quoted local part and a domain literal, a lone CR or LF inside a comment as well. Comment, DoubleQuote and DomainLiteral now refuse it (CRLFX2); a folded line break stays valid.
+Summary GHSA-8fc8-4g95-gg3h: DomainPart::isLabelTooLong() passed a label of any length to idn_to_ascii() before the 253-octet domain limit was checked, which takes quadratic time for a label of combining marks (0.4 s for 60 kB, 6.1 s for 240 kB on PHP 8.1) and raised "Undefined array key errors". Parsing now stops with DomainTooLong once the domain exceeds 253 octets, isLabelTooLong() answers for a longer label without calling idn_to_ascii() and reads the errors key only when it is set.
+Upstream GHSA-9h5m-6mj8-8r36: https://github.com/egulias/EmailValidator commit 9bef884e12278a7b89b64adbfb9379c021d3c102 (released in 4.0.5), minimally adapted: 3.2.6 reads the token as an array, ((array) $this->lexer->token)['type'], where 4.x calls $this->lexer->current->isA()
+Upstream GHSA-gqww-hx7q-rvqm: https://github.com/egulias/EmailValidator commit ca66ca0937958e32ec59ae55131761bea6ace3ed (released in 4.0.7), minimally adapted to the array token of 3.2.6
+Upstream GHSA-8fc8-4g95-gg3h: https://github.com/egulias/EmailValidator commit e5e9c9f956ab8539002cc7c5569f119cd7b599b5 (released in 4.0.7), minimally adapted to the array token of 3.2.6
+Own addition: checkEndOfDomain() is called in the domain-literal branch before the parser moves past the closing bracket. 3.2.6 ran that check with the bracket as the current token, so a literal ending in a dot or a hyphen was refused; upstream's moveNext() alone would accept it (a@[.] is valid on 4.0.7). With the call the patch accepts nothing 3.2.6 refused: 800 000 verdicts of a differential run (400 000 generated addresses, RFCValidation and MessageIDValidation), 1018 newly refused, each of them refused by 4.0.7 too, none newly accepted.
+Authors: Eduardo Gulias Davis
+SPDX-License-Identifier: MIT
+
+Copyright (c) 2013-2023 Eduardo Gulias Davis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished
+to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+diff --git a/src/Parser/Comment.php b/src/Parser/Comment.php
+index 34ef972..bd37356 100644
+--- a/src/Parser/Comment.php
++++ b/src/Parser/Comment.php
+@@ -6,6 +6,7 @@ use Egulias\EmailValidator\EmailLexer;
+ use Egulias\EmailValidator\Result\Result;
+ use Egulias\EmailValidator\Warning\QuotedPart;
+ use Egulias\EmailValidator\Result\InvalidEmail;
++use Egulias\EmailValidator\Result\Reason\CRLFX2;
+ use Egulias\EmailValidator\Parser\CommentStrategy\CommentStrategy;
+ use Egulias\EmailValidator\Result\Reason\UnclosedComment;
+ use Egulias\EmailValidator\Result\Reason\UnOpenedComment;
+@@ -46,6 +47,17 @@ class Comment extends PartParser
+ 
+         $moreTokens = true;
+         while ($this->commentStrategy->exitCondition($this->lexer, $this->openedParenthesis) && $moreTokens){
++            if (((array) $this->lexer->token)['type'] === EmailLexer::S_LF
++                || ((array) $this->lexer->token)['type'] === EmailLexer::S_CR
++            ) {
++                return new InvalidEmail(new CRLFX2(), ((array) $this->lexer->token)['value']);
++            }
++
++            if (((array) $this->lexer->token)['type'] === EmailLexer::CRLF
++                && !$this->lexer->isNextTokenAny(array(EmailLexer::S_SP, EmailLexer::S_HTAB))
++            ) {
++                return new InvalidEmail(new CRLFX2(), ((array) $this->lexer->token)['value']);
++            }
+ 
+             if ($this->lexer->isNextToken(EmailLexer::S_OPENPARENTHESIS)) {
+                 $this->openedParenthesis++;
+diff --git a/src/Parser/DomainLiteral.php b/src/Parser/DomainLiteral.php
+index 1048634..dec61ae 100644
+--- a/src/Parser/DomainLiteral.php
++++ b/src/Parser/DomainLiteral.php
+@@ -8,6 +8,7 @@ use Egulias\EmailValidator\Result\InvalidEmail;
+ use Egulias\EmailValidator\Warning\CFWSWithFWS;
+ use Egulias\EmailValidator\Warning\IPV6BadChar;
+ use Egulias\EmailValidator\Result\Reason\CRNoLF;
++use Egulias\EmailValidator\Result\Reason\CRLFX2;
+ use Egulias\EmailValidator\Warning\IPV6ColonEnd;
+ use Egulias\EmailValidator\Warning\IPV6MaxGroups;
+ use Egulias\EmailValidator\Warning\ObsoleteDTEXT;
+@@ -43,6 +44,12 @@ class DomainLiteral extends PartParser
+                 return new InvalidEmail(new ExpectingDTEXT(), ((array) $this->lexer->token)['value']);
+             }
+ 
++            if (((array) $this->lexer->token)['type'] === EmailLexer::CRLF
++                && !$this->lexer->isNextTokenAny(array(EmailLexer::S_SP, EmailLexer::S_HTAB))
++            ) {
++                return new InvalidEmail(new CRLFX2(), ((array) $this->lexer->token)['value']);
++            }
++
+             $this->addObsoleteWarnings();
+ 
+             if ($this->lexer->isNextTokenAny(array(EmailLexer::S_OPENBRACKET, EmailLexer::S_OPENBRACKET))) {
+diff --git a/src/Parser/DomainPart.php b/src/Parser/DomainPart.php
+index 84a4180..82f197a 100644
+--- a/src/Parser/DomainPart.php
++++ b/src/Parser/DomainPart.php
+@@ -176,9 +176,30 @@ class DomainPart extends PartParser
+                 $literalResult = $this->parseDomainLiteral();
+ 
+                 $this->addTLDWarnings($tldMissing);
++                if ($literalResult->isInvalid()) {
++                    return $literalResult;
++                }
++
++                $endOfLiteral = $this->checkEndOfDomain();
++                if ($endOfLiteral->isInvalid()) {
++                    return $endOfLiteral;
++                }
++
++                $this->lexer->moveNext();
++                if (null !== ((array) $this->lexer->token)['type']) {
++                    return new InvalidEmail(
++                        new ExpectingATEXT('Unexpected data after domain literal'),
++                        ((array) $this->lexer->token)['value']
++                    );
++                }
++
+                 return $literalResult;
+             }
+ 
++            if (strlen($domain . ((array) $this->lexer->token)['value']) > self::DOMAIN_MAX_LENGTH) {
++                return new InvalidEmail(new DomainTooLong(), ((array) $this->lexer->token)['value']);
++            }
++
+                 $labelCheck = $this->checkLabelLength();
+                 if ($labelCheck->isInvalid()) {
+                     return $labelCheck;
+@@ -190,6 +211,9 @@ class DomainPart extends PartParser
+             }
+ 
+             $domain .= ((array) $this->lexer->token)['value'];
++            if (strlen($domain) > self::DOMAIN_MAX_LENGTH) {
++                return new InvalidEmail(new DomainTooLong(), ((array) $this->lexer->token)['value']);
++            }
+ 
+             if (((array) $this->lexer->token)['type'] === EmailLexer::S_DOT && $this->lexer->isNextToken(EmailLexer::GENERIC)) {
+                 $tldMissing = false;
+@@ -295,9 +319,13 @@ class DomainPart extends PartParser
+ 
+     private function isLabelTooLong(string $label) : bool
+     {
++        if (strlen($label) > self::DOMAIN_MAX_LENGTH) {
++            return true;
++        }
++
+         if (preg_match('/[^\x00-\x7F]/', $label)) {
+             idn_to_ascii($label, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46, $idnaInfo);
+-            return (bool) ($idnaInfo['errors'] & IDNA_ERROR_LABEL_TOO_LONG);
++            return isset($idnaInfo['errors']) && (bool) ($idnaInfo['errors'] & IDNA_ERROR_LABEL_TOO_LONG);
+         }
+         return strlen($label) > self::LABEL_MAX_LENGTH;
+     }
+diff --git a/src/Parser/DoubleQuote.php b/src/Parser/DoubleQuote.php
+index d722292..a12dc44 100644
+--- a/src/Parser/DoubleQuote.php
++++ b/src/Parser/DoubleQuote.php
+@@ -4,6 +4,7 @@ namespace Egulias\EmailValidator\Parser;
+ use Egulias\EmailValidator\EmailLexer;
+ use Egulias\EmailValidator\Result\ValidEmail;
+ use Egulias\EmailValidator\Result\InvalidEmail;
++use Egulias\EmailValidator\Result\Reason\CRLFX2;
+ use Egulias\EmailValidator\Warning\CFWSWithFWS;
+ use Egulias\EmailValidator\Warning\QuotedString;
+ use Egulias\EmailValidator\Result\Reason\ExpectingATEXT;
+@@ -36,6 +37,12 @@ class DoubleQuote extends PartParser
+         $this->lexer->moveNext();
+ 
+         while (((array) $this->lexer->token)['type'] !== EmailLexer::S_DQUOTE && null !== ((array) $this->lexer->token)['type']) {
++            if (((array) $this->lexer->token)['type'] === EmailLexer::CRLF
++                && !$this->lexer->isNextTokenAny(array(EmailLexer::S_SP, EmailLexer::S_HTAB))
++            ) {
++                return new InvalidEmail(new CRLFX2(), ((array) $this->lexer->token)['value']);
++            }
++
+             if (isset($special[((array) $this->lexer->token)['type']]) && $setSpecialsWarning) {
+                 $this->warnings[CFWSWithFWS::CODE] = new CFWSWithFWS();
+                 $setSpecialsWarning = false;

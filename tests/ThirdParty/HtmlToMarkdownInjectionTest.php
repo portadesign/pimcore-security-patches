@@ -6,18 +6,13 @@ namespace Portadesign\PimcoreSecurityPatches\Tests\ThirdParty;
 
 final class HtmlToMarkdownInjectionTest extends \PHPUnit\Framework\TestCase
 {
+    use \Portadesign\PimcoreSecurityPatches\Tests\Support\HtmlToMarkdownRendering;
+
     private const SCRIPT = '&lt;script&gt;alert(1)&lt;/script&gt;';
 
-    protected function setUp(): void
-    {
-        if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
-            self::markTestSkipped('league/html-to-markdown is not installed.');
-        }
+    private const IMG = '&lt;img src=x onerror=alert(1)&gt;';
 
-        if (!class_exists(\League\CommonMark\CommonMarkConverter::class)) {
-            self::markTestSkipped('league/commonmark is not installed.');
-        }
-    }
+    private const JS = 'javascript:alert(1)';
 
     /**
      * @return array<string, array{string, array<string, mixed>}>
@@ -269,43 +264,152 @@ final class HtmlToMarkdownInjectionTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @param array<string, mixed> $options
+     * @return array<string, array{string, array<string, mixed>, string}>
      */
-    private static function assertRendersInert(string $html, array $options): void
+    public static function bracketProvider(): array
     {
-        $markdown = self::convert(html: $html, options: $options);
-        $live = self::countNodes(document: self::render(markdown: $markdown), expression: '//script | //*[@*[starts-with(name(), "on")]]');
+        $js = self::JS;
 
-        self::assertSame(0, $live, 'live HTML in the rendered Markdown: ' . json_encode($markdown));
-    }
-
-    private static function countNodes(\DOMDocument $document, string $expression): int
-    {
-        $nodes = (new \DOMXPath($document))->query($expression);
-        if ($nodes === false) {
-            self::fail('invalid XPath expression: ' . $expression);
-        }
-
-        return $nodes->length;
+        return [
+            'link syntax in a div, strip_tags' => ['<div>[click me](' . $js . ')</div>', ['strip_tags' => true], '\[click me\](' . $js . ')'],
+            'link syntax in a div after a block' => ['<div><p>Hello</p>[click me](' . $js . ')</div>', [], "<div>Hello\n\n&#91;click me&#93;(" . $js . ')</div>'],
+            'link text closed by a kept div' => ['<a href="u"><div>x](' . $js . ')</div></a>', [], '[<div>x&#93;(' . $js . ')</div>](u)'],
+            'link text closed by a stripped div' => ['<a href="u"><div>x](' . $js . ')</div></a>', ['strip_tags' => true], '[x\](' . $js . ')](u)'],
+            'reference definition in a div, strip_tags' => ['<div>[x]: ' . $js . '</div><div>[x]</div>', ['strip_tags' => true], '\[x\]: ' . $js . "\n\n" . '\[x\]'],
+            'link syntax in a div inside bold' => ['<b><div>[x](' . $js . ')</div></b>', [], '**<div>&#91;x&#93;(' . $js . ')</div>**'],
+        ];
     }
 
     /**
      * @param array<string, mixed> $options
      */
-    private static function convert(string $html, array $options): string
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-84g5-6q6p-2cch')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('bracketProvider')]
+    public function testBracketsInDivTextDoNotBecomeALink(string $html, array $options, string $expected): void
     {
-        return (new \League\HTMLToMarkdown\HtmlConverter($options))->convert($html);
+        $markdown = self::convert(html: $html, options: $options);
+
+        self::assertMarkdownRendersInert(markdown: $markdown);
+        self::assertSame($expected, $markdown);
     }
 
-    private static function render(string $markdown): \DOMDocument
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-84g5-6q6p-2cch')]
+    public function testReferenceDefinitionSplitAcrossKeptDivsDoesNotResolve(): void
     {
-        $html = (string) (new \League\CommonMark\CommonMarkConverter())->convert($markdown);
-        $document = new \DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        $document->loadHTML('<?xml encoding="UTF-8"><body>' . $html . '</body>');
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
+        self::assertRendersInert(html: '<div><p>a</p>[x]: ' . self::JS . '</div><div><p>b</p>[x]</div>', options: []);
+    }
 
-        return $document;
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-84g5-6q6p-2cch')]
+    public function testReusedConverterFollowsStripTagsOnEveryCall(): void
+    {
+        $converter = new \League\HTMLToMarkdown\HtmlConverter();
+        $html = '<div>[x](' . self::JS . ')</div>';
+        $markdown = [];
+        foreach ([false, true, false] as $stripTags) {
+            $converter->getConfig()->setOption('strip_tags', $stripTags);
+            $markdown[] = $converter->convert($html);
+        }
+
+        $kept = '<div>&#91;x&#93;(' . self::JS . ')</div>';
+
+        self::assertSame([$kept, '\[x\](' . self::JS . ')', $kept], $markdown);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function escapedContentProvider(): array
+    {
+        $img = self::IMG;
+        $js = self::JS;
+
+        return [
+            'carriage return before a fence in a bullet item' => ["<ul><li>x<pre>```&#13;a\n" . $img . "\n```</pre></li></ul>", []],
+            'carriage return inside a fence in an ordered item' => ["<ol><li><pre>```\na&#13;" . $img . "\n```</pre></li></ol>", []],
+            'carriage return from a style in a list item' => ["<ul><li><style>\r</style></li><li><code>" . $img . '</code></li></ul>', []],
+            'kept tag with an underscore' => ['<p>a <x_y title="[y](a \'">foo </x_y><code>\')' . $img . '</code></p>', []],
+            'kept tag with a dot attribute' => ['<p>x <span .a="[y](a \'"><code>\')' . $img . '</code></span></p>', []],
+            'namespaced br' => ['<div><x:br><p>a</p></x:br><code>' . $img . '</code></div>', []],
+            'namespaced img' => ['<div><x:img src="u"><p>a</p></x:img><code>' . $img . '</code></div>', []],
+            'fence opened inside a kept script' => ["<p>a <script>a\n```\n</script></p><pre>" . $img . '</pre>', []],
+            'entity colon in a link href' => ['<a href="javascript&amp;colon;alert(1)" title="t">x</a>', []],
+            'entity in an image src' => ['<img src="&amp;#106;avascript:alert(1)" alt="x">', []],
+            'link split by comments in a list item' => ['<ul><li>a<br><!--- -->[x<br><!--- -->](' . $js . ')</li></ul>', []],
+            'link closed by a comment inside a link' => ['<p><a href="u">a<!--](' . $js . ')--></a></p>', ['preserve_comments' => true]],
+            'comment after a backslash in a div, strip_tags' => ['<div>\\<!-- <img src=x onerror=alert(1)> --></div>', ['preserve_comments' => true, 'strip_tags' => true]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('escapedContentProvider')]
+    public function testEscapedCodeCommentsAndLinksDoNotBecomeLive(string $html, array $options): void
+    {
+        self::assertRendersInert(html: $html, options: $options);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>, string}>
+     */
+    public static function neutralisedMarkdownProvider(): array
+    {
+        $js = self::JS;
+
+        return [
+            'entity in a link href' => ['<a href="&amp;#106;avascript:alert(1)">x</a>', [], '[x](&amp;#106;avascript:alert(1))'],
+            'link closed by a style inside a link' => ['<a href="u">x<style>](' . $js . ')</style></a>', [], '[x](u)'],
+            'link closed by a script inside a link' => ['<a href="u"><b>x<script>](' . $js . ')</script></b></a>', [], '[**x**](u)'],
+            'markup in a kept comment' => ['<p>a<!-- <img src=x onerror=alert(1)> --></p>', ['preserve_comments' => true], 'a<!-- &lt;img src=x onerror=alert(1)> -->'],
+            'link syntax in a kept comment' => ['<p>a<!-- [b](' . $js . ') --></p>', ['preserve_comments' => true], 'a<!-- &#91;b&#93;(' . $js . ') -->'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('neutralisedMarkdownProvider')]
+    public function testHiddenLinksAndCommentsAreNeutralisedInTheMarkdown(string $html, array $options, string $expected): void
+    {
+        $markdown = self::convert(html: $html, options: $options);
+
+        self::assertMarkdownRendersInert(markdown: $markdown);
+        self::assertSame($expected, $markdown);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    public function testInvalidUtf8InCodeKeepsTheCodeSpanClosed(): void
+    {
+        $markdown = self::convert(html: '<code>' . self::IMG . " a&\xA9b</code> c");
+
+        self::assertMarkdownRendersInert(markdown: $markdown);
+        self::assertSame(1, self::countNodes(document: self::render(markdown: $markdown), expression: '//code[contains(., "©")]'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    public function testIso2022CharsetDoesNotAssembleALink(): void
+    {
+        $markdown = self::convert(html: "<meta charset=\"iso-2022-jp\"><p><\x1B(B\x1B(Ba href=" . self::JS . '>x</a></p>');
+
+        self::assertStringNotContainsString('](', $markdown);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    public function testShiftJisCharsetDoesNotReleaseATagFromAnAttribute(): void
+    {
+        $markdown = self::convert(html: "<meta charset=\"x-sjis\"><p>a \xB0\xA1 <u title='\xA2<svg onload=alert(1)>'>c</u> <\xFFsvg onload=alert(1)></p>");
+
+        self::assertStringNotContainsString('<svg', (string) preg_replace('~=\s*("[^"]*"|\'[^\']*\')~', '=""', $markdown));
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    public function testUtf7CharsetDoesNotDecodeTextIntoMarkup(): void
+    {
+        $markdown = self::convert(html: '<meta charset="utf-7"><p>+ADw-script+AD4-alert(1)+ADw-/script+AD4-</p>');
+
+        self::assertStringNotContainsString('<script', $markdown);
+        self::assertStringContainsString('+ADw-script+AD4-alert(1)+ADw-/script+AD4-', $markdown);
     }
 }

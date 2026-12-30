@@ -1,7 +1,7 @@
-Advisory: GHSA-vc6h-86x6-wcjg (PKSA-2twj-41xf-z6zd), GHSA-8m5h-gv5q-jmp5 (PKSA-rnfm-8w52-hn22), GHSA-r2cp-59h5-vgjj (PKSA-cx5t-31hn-vg6g), GHSA-h3wg-gqjr-jjmw (PKSA-pmwm-qrq4-6rq5), GHSA-4xjf-2r66-5r28 (PKSA-vwpn-fjn3-c7fp), GHSA-w6j5-gmf8-8crp (PKSA-bfbx-znbs-j59f), GHSA-qwh3-w46j-mj7q (PKSA-2nmk-75b3-17k8), GHSA-rp97-j6m3-6p48 (PKSA-71cf-w2mj-8kjr), GHSA-92qr-wh4p-255f (PKSA-3653-z1jw-vwsm), GHSA-92fw-w3jq-f32r (PKSA-689d-97vh-qyyt); hardening PD-2026-016
+Advisory: GHSA-vc6h-86x6-wcjg (PKSA-2twj-41xf-z6zd), GHSA-8m5h-gv5q-jmp5 (PKSA-rnfm-8w52-hn22), GHSA-r2cp-59h5-vgjj (PKSA-cx5t-31hn-vg6g), GHSA-h3wg-gqjr-jjmw (PKSA-pmwm-qrq4-6rq5), GHSA-4xjf-2r66-5r28 (PKSA-vwpn-fjn3-c7fp), GHSA-w6j5-gmf8-8crp (PKSA-bfbx-znbs-j59f), GHSA-qwh3-w46j-mj7q (PKSA-2nmk-75b3-17k8), GHSA-rp97-j6m3-6p48 (PKSA-71cf-w2mj-8kjr), GHSA-92qr-wh4p-255f (PKSA-3653-z1jw-vwsm), GHSA-92fw-w3jq-f32r (PKSA-689d-97vh-qyyt), GHSA-84g5-6q6p-2cch (PKSA-7hct-pvzq-y5k8), GHSA-q66f-692c-7294 (PKSA-6fcn-sxcy-mj6g), GHSA-26v6-c5gq-m3jr (PKSA-818n-2zt5-tc9r), GHSA-f66c-wrc3-j96w (PKSA-qsz1-fzx2-zcsp); hardening PD-2026-016
 Package: league/html-to-markdown
 Verified: 4.10.0
-Summary: The ten advisory fixes and PD-2026-016 in one cumulative patch (pristine 4.10.0 to the state of 5.2.7), because later fixes rewrite hunks of earlier ones; each part is described by its Summary and Upstream line
+Summary: The fourteen advisory fixes and PD-2026-016 in one cumulative patch (pristine 4.10.0 to the security state of 5.2.8), because later fixes rewrite hunks of earlier ones; each part is described by its Summary and Upstream line
 Summary GHSA-vc6h-86x6-wcjg: DefaultConverter, DivConverter and LinkConverter (an <a> without href) kept a preserved tag by entity-decoding its whole canonical HTML, start tag included, so an encoded quote in an attribute value ended the value and the rest became new attributes (onmouseover=...). RawHtml::fromElement() keeps the start tag as serialized, attribute values still encoded, and appends the Markdown of the children.
 Summary GHSA-8m5h-gv5q-jmp5: <pre>/<code> content left its fence or code span and became live HTML: fixed three-backtick fences and one-backtick spans, a fence appended to a line with inline content, backtick-wrapped <pre> taken as already converted, a newline or backtick in the language class, backticks in text and attributes pairing with a span, a backslash before a span (text in a <div>, <br> in a list item), and code inside or after preserved block HTML or a preserved comment. Fences and spans now use delimiters the content cannot close, backticks outside code are written as &#96;, pipes in text as \| (&#124; in a <div>), a fence always starts its own line, and code where Markdown may not be parsed is output as <code>/<pre> with its punctuation as entities. The tag stripping of <pre>/<code> content works on the still-escaped HTML, so text like &lt;/pre&gt; is kept.
 Summary GHSA-r2cp-59h5-vgjj: LinkConverter and ImageConverter concatenated href/src, title and alt as they were, so a quote in a title, a bracket in an alt or an unbalanced parenthesis in a URL ended the link or image and the rest became live HTML or Markdown. Title and alt are written with Markdown and HTML punctuation as entities; in a URL, spaces, brackets, unbalanced parentheses and characters not valid in a URL are percent-encoded; an image with a title and no src gets the destination <>; a mailto autolink is not used for an address starting with ! or ?.
@@ -12,6 +12,10 @@ Summary GHSA-qwh3-w46j-mj7q: Code in a list item that Markdown does not recogniz
 Summary GHSA-rp97-j6m3-6p48: Runs of three or more tildes in text, and shorter ones that could become part of one, are written as &#126;, so they cannot open a code block that a later <pre> closes.
 Summary GHSA-92qr-wh4p-255f: Setext underlines are at most 80 characters, so nested <h1>/<h2> no longer double the output per level.
 Summary GHSA-92fw-w3jq-f32r: The doctype and processing instructions outside <pre>/<code> are removed before conversion, content after </body> or </html> is moved into the body, comments of a document without a body are moved into <head>, the text of stripped <style>/<script> is escaped, and a <body> tag that is kept as HTML counts as an HTML block.
+Summary GHSA-84g5-6q6p-2cch: Text directly inside a <div> was not escaped, so [x](javascript:...) in plain text became a live link with strip_tags or after a blank line in the <div>. With strip_tags it is escaped like any other text; in a kept <div> the characters * [ \ ] | and a leading # are written as entities, which show as text whether Markdown is parsed there or not.
+Summary GHSA-q66f-692c-7294: A link whose text is its own URL or mail address was output as <url> inside of or after raw HTML, where a browser takes it for a tag and the parts after each / for attributes (onfocus=...). There it is written as [url](url); the same goes everywhere for a URL with =' or with an = in a path segment. LinkConverter reads the state from RawHtml::MIGHT_NOT_BE_PARSED, which HtmlConverter sets per element. As [url](url) after a ! would be an image, whose URL is fetched when the text is viewed, a ! directly before any link is escaped: \! where Markdown is parsed, &#33; where it might not be.
+Summary GHSA-26v6-c5gq-m3jr: Escaped code, comments, attributes and text became live HTML or links in many places: a table delimiter line (:-, --) in text, a pipe in a code language, a carriage return in a <pre> in a list item, more backticks than parsers support, code with emphasis delimiters, ~~ or only blanks, code right after a URL, footnote markers in link text, a namespace-prefixed <x:br>, a preserved comment with a line break, --> or a code or link opener in it, entity text in href and src, contents of <style>/<script> kept as HTML, a --- line taken for front matter, an environment without the converters for text, code or lists, and a declared encoding the document is not valid in or browsers do not support. Each is escaped, written as entities, kept as <code>/<pre> with entities, or left out.
+Summary GHSA-f66c-wrc3-j96w: Quadratic conversion time with remove_nodes or strip_tags, introduced into 4.10.0 by the GHSA-8m5h-gv5q-jmp5 backport: many elements looked back at the same large text. The contents of removed elements are not converted, and the ends of recent text nodes are remembered per parent. The outermost <code> takes the text of nested ones, which were escaped again at each level.
 Summary PD-2026-016: Comments outside <html> are moved into <body> in their order, so sanitize() no longer decodes them into live HTML (a separate patch file until v10.6.8).
 Upstream GHSA-vc6h-86x6-wcjg: https://github.com/thephpleague/html-to-markdown commit 6fd350693eebf67fcb32046b9a2d7ad435919385 (released in 5.1.3), minimally adapted: 4.10.0 has untyped converters; RawHtml.php is the upstream file
 Upstream GHSA-8m5h-gv5q-jmp5: https://github.com/thephpleague/html-to-markdown commits dbf7e1a5da30230e5fa375492f46d1314d64e651 (released in 5.1.3) and 1624b932d65f3a38a0a43a3f49d9acfb8546d5d9 (follow-up, released in 5.2.3), minimally adapted: Backticks.php and PrecedingMarkdown.php are the upstream files; RawHtml and HtmlConverter leave out the TableConverter parts (4.10.0 has no TableConverter, td/tr/table go through DefaultConverter); Element gains getNextSibling(), getPrecedingSiblingValues() and hasAttributes() (@internal, not on ElementInterface), and getParent() returns null above the document instead of throwing a TypeError; convertToMarkdown() returns '' instead of false for a removed node
@@ -23,14 +27,16 @@ Upstream GHSA-qwh3-w46j-mj7q: https://github.com/thephpleague/html-to-markdown c
 Upstream GHSA-rp97-j6m3-6p48: https://github.com/thephpleague/html-to-markdown commit 62df0d65dbe711f71d2ab6213944fee2579c4b9d (released in 5.2.7)
 Upstream GHSA-92qr-wh4p-255f: https://github.com/thephpleague/html-to-markdown commit 36a3da8a967d39d2a9a8938dd2d033555469642e (released in 5.2.7)
 Upstream GHSA-92fw-w3jq-f32r: https://github.com/thephpleague/html-to-markdown commit 0ee03fc2bd1b9e58a73bc40dbaca8fb51843bf2a (released in 5.2.7), minimally adapted
+Upstream GHSA-84g5-6q6p-2cch: https://github.com/thephpleague/html-to-markdown commit 23e3b93fffc15a582e4eb96bc0d76961d6cbd4f7 (released in 5.2.8), minimally adapted
+Upstream GHSA-q66f-692c-7294: https://github.com/thephpleague/html-to-markdown commits d78339298711242e3a3f0962c62e71fc843841e4 and its prerequisite 9f7dd0e8d7bbc663d1cc19a6610ff7d60d3e6381 (both released in 5.2.8; the second, by Shaurya Kesarwani, keeps the [url](url) of the first from becoming an image after a !), minimally adapted: the second in its 5.2.8 form, without the TableConverter and PreConverterInterface parts
+Upstream GHSA-26v6-c5gq-m3jr: https://github.com/thephpleague/html-to-markdown commits 5f4b3ffaeee90030978ba7d81bc73d6c085512fb (released in 5.2.8) and 4ed9b2258a481d690152c180e97a90738a216c6d (CommentConverter and PrecedingMarkdown, released in 5.2.4), minimally adapted: Encodings.php is the upstream file; without the parts for TableConverter, strip_placeholder_links, PreConverterInterface, NoBreakSpaces and EmphasisNeighbors, which 4.10.0 does not have
+Upstream GHSA-f66c-wrc3-j96w: https://github.com/thephpleague/html-to-markdown commit 5f4b3ffaeee90030978ba7d81bc73d6c085512fb (released in 5.2.8), minimally adapted: Element gains getPreviousSibling(), removeChildren(), getWithoutChildrenAsString() and swapTexts() (@internal, not on ElementInterface); the nested-table part needs TableConverter and is not ported
 Upstream PD-2026-016: https://github.com/thephpleague/html-to-markdown commits 1cb1638 (Vincent Maglione, released in 5.0.2) and 06d274c34c97259b9db9d3b28ef5ecf58dfbe44e (released in 5.2.3), in the form of 0ee03fc2bd1b9e58a73bc40dbaca8fb51843bf2a
 Own additions (MIT): the three ListItemConverter changes named above
-Authors: Colin O'Dell, Vincent Maglione
+Authors: Colin O'Dell, Vincent Maglione, Shaurya Kesarwani
 SPDX-License-Identifier: MIT
 
-Copyright (c) 2015 Colin O'Dell
-
-Originally created by Nick Cernis
+Copyright (c) 2015 Colin O'Dell; Originally created by Nick Cernis
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -50,10 +56,10 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 diff --git a/src/Backticks.php b/src/Backticks.php
 new file mode 100644
-index 0000000000000000000000000000000000000000..54f6c9251cbc5f28d9e918ebef6a801f0f931cd3
+index 0000000000000000000000000000000000000000..07e32391934cf40ba05ceae6bed19b6b452a0d5c
 --- /dev/null
 +++ b/src/Backticks.php
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,85 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -65,13 +71,24 @@ index 0000000000000000000000000000000000000000..54f6c9251cbc5f28d9e918ebef6a801f
 + */
 +final class Backticks
 +{
++    /**
++     * Parsers take a longer run of backticks for text rather than the start of a code span. The limit of cmark is 80, but
++     * others have a lower one, such as md4c.
++     */
++    public const MAX_SPAN_DELIMITER_LENGTH = 31;
++
++    /**
++     * cmark ends a code block with a longer fence at any run of at least this many
++     */
++    public const MAX_FENCE_LENGTH = 255;
++
 +    public static function longestRun(string $content): int
 +    {
 +        return \max(self::runLengths($content) ?: [0]);
 +    }
 +
 +    /**
-+     * Returns a fence which cannot be closed by anything inside of the given content
++     * Returns a fence which cannot be closed by anything inside of the given content, unless it's over the maximum length
 +     */
 +    public static function fenceFor(string $content): string
 +    {
@@ -88,11 +105,11 @@ index 0000000000000000000000000000000000000000..54f6c9251cbc5f28d9e918ebef6a801f
 +            return '';
 +        }
 +
-+        $runLengths = self::runLengths($content);
++        $runLengths = \array_flip(self::runLengths($content));
 +
 +        // A span is only closed by a run of exactly the same length as the one which opened it
 +        $length = 1;
-+        while (\in_array($length, $runLengths, true)) {
++        while (isset($runLengths[$length])) {
 +            $length++;
 +        }
 +
@@ -170,7 +187,7 @@ index eb2d09d17d4f70f0475da956b8375fcec7b91d10..d30a90841d916639c21233384c675364
  
      /**
 diff --git a/src/Converter/CodeConverter.php b/src/Converter/CodeConverter.php
-index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8d1a9eb7d 100644
+index 39e6a7bc45f73047bde17910610022b6b5b8a732..d3d5b97de6c0164808946f70be13aeb5ff0ba2e1 100644
 --- a/src/Converter/CodeConverter.php
 +++ b/src/Converter/CodeConverter.php
 @@ -2,10 +2,29 @@
@@ -204,7 +221,7 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
      /**
       * @param ElementInterface $element
       *
-@@ -20,34 +39,38 @@ class CodeConverter implements ConverterInterface
+@@ -20,34 +39,82 @@ class CodeConverter implements ConverterInterface
  
          if ($classes) {
              // Since tags can have more than one class, we need to find the one that starts with 'language-'
@@ -214,7 +231,8 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
                  if (strpos($class, 'language-') !== false) {
                      // Found one, save it as the selected language and stop looping over the classes.
 -                    $language = str_replace('language-', '', $class);
-+                    $language = str_replace(array('language-', '`'), '', $class);
++                    // Some parsers would take a line with a `|` in it as the start of a table instead, depending on the code.
++                    $language = str_replace(array('language-', '`', '|'), array('', '', '&#124;'), $class);
                      break;
                  }
              }
@@ -223,14 +241,19 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
 -        $markdown = '';
 -        $code = html_entity_decode($element->getChildrenAsString());
 +        $code = RawHtml::getCode($element);
++
++        if ($this->isInsidePre($element)) {
++            // Alongside anything else, or where a fence won't work, it's left to the parent to wrap all of it
++            if (!$this->isOnlyChild($element) || RawHtml::cannotBeFenced($element, $this->config)) {
++                return $code;
++            }
  
 -        // In order to remove the code tags we need to search for them and, in the case of the opening tag
 -        // use a regular expression to find the tag and the other attributes it might have
 -        $code = preg_replace('/<code\b[^>]*>/', '', $code);
 -        $code = str_replace('</code>', '', $code);
-+        if ($this->isInsidePre($element)) {
-+            // Alongside anything else, or where a fence won't work, it's left to the parent to wrap all of it
-+            if (!$this->isOnlyChild($element) || RawHtml::cannotBeFenced($element, $this->config)) {
++            $fence = Backticks::fenceFor($code);
++            if (strlen($fence) > Backticks::MAX_FENCE_LENGTH) {
 +                return $code;
 +            }
  
@@ -241,24 +264,62 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
 -        } else {
 -            // One line of code, wrapping it on one backtick, removing new lines
 -            $markdown .= '`' . preg_replace('/\r\n|\r|\n/', '', $code) . '`';
-+            $fence = Backticks::fenceFor($code);
 +
 +            return $fence . $language . "\n" . $code . "\n" . $fence;
-+        }
-+
+         }
+ 
+-        return $markdown;
 +        // One line of code, removing new lines
 +        $code = preg_replace('/\r\n|\r|\n/', '', $code);
 +        if ($code === '') {
 +            return '';
-         }
- 
--        return $markdown;
++        }
++
++        $span = Backticks::wrapSpan($code);
++
++        // At the start of a line, a longer delimiter starts a code block unless there are more backticks on that line,
++        // which these characters keep some parsers from finding
++        $mightBeFence = strpos($span, '```') === 0 && preg_match('~\xC2\x85|\xE2\x80[\xA8\xA9]~', $code) === 1;
++
++        // Some parsers have a limit for runs of backticks inside of it as well, and take the rest of one for another run
++        $isTooLong = Backticks::longestRun($span) > Backticks::MAX_SPAN_DELIMITER_LENGTH;
++
++        // At the start of a paragraph, `[` from the link and this would define where links with that label go
++        $isDefinition = strpos($code, ']:') !== false && $element->isDescendantOf('a');
++
++        // Some parsers skip any whitespace first, and would take the closing delimiter for the code
++        $isBlank = trim($code, " \t") === '';
++
++        // Some parsers end emphasis at the first delimiter for it, even one inside of code. The text before this isn't
++        // escaped for strikethrough, so that could start anywhere.
++        $mightEndEmphasis = strpos($code, '~~') !== false
++            || ($this->hasEmphasisDelimiter($code) && $element->isDescendantOf(array('b', 'em', 'i', 'strong')));
++
++        if ($isTooLong || $mightBeFence || $isDefinition || $isBlank || $mightEndEmphasis || PrecedingMarkdown::endsInUrl($element, $span)) {
++            $span = RawHtml::fromCode($code);
++        }
++
 +        // Keep it apart from a backtick it would merge with, or a backslash which would escape it
-+        return (PrecedingMarkdown::endsInDelimiterHazard($element) ? ' ' : '') . Backticks::wrapSpan($code);
++        return (PrecedingMarkdown::endsInDelimiterHazard($element) ? ' ' : '') . $span;
++    }
++
++    /**
++     * @param string $code
++     *
++     * @return bool
++     */
++    private function hasEmphasisDelimiter($code)
++    {
++        $delimiters = '*';
++        if ($this->config !== null) {
++            $delimiters = $this->config->getOption('bold_style') . $this->config->getOption('italic_style');
++        }
++
++        return $delimiters !== '' && strpbrk($code, $delimiters) !== false;
      }
  
      /**
-@@ -60,20 +83,39 @@ class CodeConverter implements ConverterInterface
+@@ -60,20 +127,39 @@ class CodeConverter implements ConverterInterface
  
      /**
       * @param ElementInterface $element
@@ -268,9 +329,7 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
       */
 -    private function shouldBeBlock(ElementInterface $element, $code)
 +    private function isInsidePre(ElementInterface $element)
-     {
--        if ($element->getParent()->getTagName() == 'pre') {
--            return true;
++    {
 +        $parent = $element->getParent();
 +
 +        return $parent !== null && $parent->getTagName() === 'pre';
@@ -282,7 +341,9 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
 +     * @return bool
 +     */
 +    private function isOnlyChild(ElementInterface $element)
-+    {
+     {
+-        if ($element->getParent()->getTagName() == 'pre') {
+-            return true;
 +        if ($element instanceof Element) {
 +            for ($sibling = $element->getNextSibling(); $sibling !== null; $sibling = $sibling->getNextSibling()) {
 +                if (!$sibling->isWhitespace()) {
@@ -305,41 +366,239 @@ index 39e6a7bc45f73047bde17910610022b6b5b8a732..609cc80aa9be263b1a4bbd460c547ab8
 +        return true;
      }
  }
-diff --git a/src/Converter/DefaultConverter.php b/src/Converter/DefaultConverter.php
-index 8de0af210fec4d7e7be32892a6ea01db09fe39de..bb78dc269ba72c1982d9a3b501bd71fded2e273b 100644
---- a/src/Converter/DefaultConverter.php
-+++ b/src/Converter/DefaultConverter.php
+diff --git a/src/Converter/CommentConverter.php b/src/Converter/CommentConverter.php
+index 959381d1b63db952cd9582b31b67cdd2abc8705f..6ec1578bff1074ef5af4f0a0ec86d2ed20b3f27b 100644
+--- a/src/Converter/CommentConverter.php
++++ b/src/Converter/CommentConverter.php
 @@ -5,6 +5,7 @@ namespace League\HTMLToMarkdown\Converter;
  use League\HTMLToMarkdown\Configuration;
  use League\HTMLToMarkdown\ConfigurationAwareInterface;
+ use League\HTMLToMarkdown\ElementInterface;
++use League\HTMLToMarkdown\PrecedingMarkdown;
+ 
+ class CommentConverter implements ConverterInterface, ConfigurationAwareInterface
+ {
+@@ -28,10 +29,29 @@ class CommentConverter implements ConverterInterface, ConfigurationAwareInterfac
+      */
+     public function convert(ElementInterface $element)
+     {
+-        if ($this->shouldPreserve($element)) {
+-            return '<!--' . $element->getValue() . '-->';
++        if (!$this->shouldPreserve($element)) {
++            return '';
+         }
+-        return '';
++
++        // Wherever it ends up, a line after the first could otherwise be outside of it, such as past the end of a heading
++        $text = preg_replace_callback('/\s++/', function (array $matches) {
++            return strpbrk($matches[0], "\r\n") === false ? $matches[0] : ' ';
++        }, $element->getValue());
++
++        if (!$this->canBeKept($text)) {
++            return '';
++        }
++
++        // Some parsers don't recognize every comment, such as a very long one or one after code with a `<!--` in it, and would
++        // take these for actual tags, links and code, along with whatever is around the comment. Any other brackets are left
++        // alone, such as in the attributes of WordPress blocks.
++        $text = str_replace('<', '&lt;', $text);
++        if (preg_match('/`|!\[|\][(\[:]/', $text) === 1) {
++            $text = str_replace(array('[', ']', '`'), array('&#91;', '&#93;', '&#96;'), $text);
++        }
++
++        // A backslash before it would make the whole of it text
++        return (PrecedingMarkdown::endsInEscape($element) ? ' ' : '') . '<!--' . $text . '-->';
+     }
+ 
+     /**
+@@ -42,6 +62,22 @@ class CommentConverter implements ConverterInterface, ConfigurationAwareInterfac
+         return array('#comment');
+     }
+ 
++    /**
++     * Whether the text would stay inside of the comment, which browsers or Markdown parsers would otherwise end early,
++     * letting the rest of it through as HTML. Older versions of CommonMark don't allow "--" anywhere in it.
++     *
++     * @see https://html.spec.whatwg.org/multipage/syntax.html#comments
++     * @see https://spec.commonmark.org/0.30/#html-comment
++     *
++     * @param string $text
++     *
++     * @return bool
++     */
++    private function canBeKept($text)
++    {
++        return preg_match('/^-?>|--|-\z/', $text) !== 1;
++    }
++
+     /**
+      * @param ElementInterface $element
+      *
+diff --git a/src/Converter/DefaultConverter.php b/src/Converter/DefaultConverter.php
+index 8de0af210fec4d7e7be32892a6ea01db09fe39de..6d7b39fbcd174170b6fcac1709482bcb1870d277 100644
+--- a/src/Converter/DefaultConverter.php
++++ b/src/Converter/DefaultConverter.php
+@@ -4,7 +4,9 @@ namespace League\HTMLToMarkdown\Converter;
+ 
+ use League\HTMLToMarkdown\Configuration;
+ use League\HTMLToMarkdown\ConfigurationAwareInterface;
++use League\HTMLToMarkdown\Element;
  use League\HTMLToMarkdown\ElementInterface;
 +use League\HTMLToMarkdown\RawHtml;
  
  class DefaultConverter implements ConverterInterface, ConfigurationAwareInterface
  {
-@@ -31,13 +32,19 @@ class DefaultConverter implements ConverterInterface, ConfigurationAwareInterfac
+@@ -15,6 +17,13 @@ class DefaultConverter implements ConverterInterface, ConfigurationAwareInterfac
+      */
+     protected $config;
+ 
++    /**
++     * Set when the <code> converted last is all there is in a <pre>, which is converted right after it
++     *
++     * @var string|null
++     */
++    private $codeAttributes;
++
+     /**
+      * @param Configuration $config
+      */
+@@ -30,22 +39,131 @@ class DefaultConverter implements ConverterInterface, ConfigurationAwareInterfac
+      */
      public function convert(ElementInterface $element)
      {
++        $tag = $element->getTagName();
++        $isStripped = (bool) $this->config->getOption('strip_tags', false);
++
++        // Without converters of their own, none of these would have been escaped
++        if ($tag === '#text') {
++            return $this->escapeText($element->getValue());
++        }
++
++        if ($tag === '#comment') {
++            return $this->convertWith(new CommentConverter(), $element);
++        }
++
++        if ($tag === 'code' || $tag === 'pre') {
++            if ($element->isDescendantOf(array('code', 'pre'))) {
++                $this->codeAttributes = $tag === 'code' && $this->isOnlyContentOfPre($element) ? RawHtml::getAttributes($element) : null;
++
++                // Whatever that's converted to takes care of all of its contents
++                return $element->getValue();
++            }
++
++            $codeAttributes = $tag === 'pre' ? $this->codeAttributes : null;
++            $this->codeAttributes = null;
++
++            if (!$isStripped) {
++                return RawHtml::fromCodeElement($element, $codeAttributes);
++            }
++
++            // The code inside of it could already be a code block
++            if ($tag !== 'pre' || preg_match('/^\s*+```/', $element->getValue()) !== 1) {
++                return $this->escapeText($element->getValue());
++            }
++
++            // Only a converter for <pre> would have been given a line of its own
++            $markdown = $this->convertWith(new PreformattedConverter(), $element);
++
++            return ($markdown[0] === '`' ? "\n\n" : '') . $markdown;
++        }
++
          // If strip_tags is false (the default), preserve tags that don't have Markdown equivalents,
 -        // such as <span> nodes on their own. C14N() canonicalizes the node to a string.
 -        // See: http://www.php.net/manual/en/domnode.c14n.php
+-        if ($this->config->getOption('strip_tags', false)) {
 +        // such as <span> nodes on their own.
-         if ($this->config->getOption('strip_tags', false)) {
++        if ($isStripped) {
 +            // The contents of tags such as <style> are text which hasn't been escaped, unlike the Markdown inside of others
-+            if ($element->getTagName() === '#cdata-section') {
-+                $converter = new TextConverter();
-+
-+                return $converter->convert($element);
++            if ($tag === '#cdata-section') {
++                return $this->convertWith(new TextConverter(), $element);
 +            }
 +
              return $element->getValue();
          }
  
 -        $markdown = html_entity_decode($element->getChildrenAsString());
-+        $markdown = RawHtml::fromElement($element);
++        $markdown = RawHtml::fromElement($element, (bool) $this->config->getOption('preserve_comments', false));
  
-         if ($element->getTagName() === 'table') {
+-        if ($element->getTagName() === 'table') {
++        if ($tag === 'table') {
              $markdown .= "\n\n";
+         }
+ 
+         return $markdown;
+     }
+ 
++    /**
++     * @param ElementInterface $code
++     *
++     * @return bool
++     */
++    private function isOnlyContentOfPre(ElementInterface $code)
++    {
++        $parent = $code->getParent();
++        if (!$code instanceof Element || $parent === null || $parent->getTagName() !== 'pre') {
++            return false;
++        }
++
++        $previous = $code->getPreviousSibling();
++        $next = $code->getNextSibling();
++
++        return ($previous === null || ($previous->isWhitespace() && $previous->getPreviousSibling() === null))
++            && ($next === null || ($next->isWhitespace() && $next->getNextSibling() === null));
++    }
++
++    /**
++     * @param ConverterInterface&ConfigurationAwareInterface $converter
++     * @param ElementInterface $element
++     *
++     * @return string
++     */
++    private function convertWith(ConverterInterface $converter, ElementInterface $element)
++    {
++        $converter->setConfig($this->config);
++
++        return $converter->convert($element);
++    }
++
++    /**
++     * Unlike TextConverter, this leaves whitespace as it is, and only uses entities, as the text might be anywhere in raw HTML
++     *
++     * @param string $text
++     *
++     * @return string
++     */
++    private function escapeText($text)
++    {
++        // Markdown also ends a line at a carriage return
++        $text = strtr(str_replace(array("\r\n", "\r"), "\n", $text), array(
++            '&' => '&amp;',
++            '<' => '&lt;',
++            '>' => '&gt;',
++            '*' => '&#42;',
++            '[' => '&#91;',
++            '\\' => '&#92;',
++            ']' => '&#93;',
++            '^' => '&#94;',
++            '`' => '&#96;',
++            '|' => '&#124;',
++            '~' => '&#126;',
++        ));
++
++        // Between letters, these can't make emphasis, and entities would break up an autolink in GFM
++        $text = preg_replace_callback('/(?<![\p{L}\p{N}_])_++|(?<!_)_++(?![\p{L}\p{N}_])/u', function (array $matches) {
++            return str_replace('_', '&#95;', $matches[0]);
++        }, $text);
++
++        // At the start of a line, these could make something other than text of it, or of the line before it
++        return preg_replace_callback('/^([^\S\n]*+)([-+#:=])/m', function (array $matches) {
++            return $matches[1] . '&#' . ord($matches[2]) . ';';
++        }, $text);
++    }
++
+     /**
+      * @return string[]
+      */
 diff --git a/src/Converter/DivConverter.php b/src/Converter/DivConverter.php
 index 656a0ba4d02f21fffe7682840cb168e57031e8ab..50ef321a6e2887a3609f671612ccec2aadd48bfb 100644
 --- a/src/Converter/DivConverter.php
@@ -361,48 +620,71 @@ index 656a0ba4d02f21fffe7682840cb168e57031e8ab..50ef321a6e2887a3609f671612ccec2a
      }
  
      /**
-diff --git a/src/Converter/HardBreakConverter.php b/src/Converter/HardBreakConverter.php
-index 1be10bd631124cc593c820bb887a4e558a06b4a7..2481eb45c504408608c4fae6959172c4d70b42f5 100644
---- a/src/Converter/HardBreakConverter.php
-+++ b/src/Converter/HardBreakConverter.php
-@@ -31,7 +31,7 @@ class HardBreakConverter implements ConverterInterface, ConfigurationAwareInterf
-         $return = $this->config->getOption('hard_break') ? "\n" : "  \n";
+diff --git a/src/Converter/EmphasisConverter.php b/src/Converter/EmphasisConverter.php
+index 8fd4dd6e2f64cfa8c22ea5491538badc722caca0..6494c89f644fb7f125a5dff28d1e160837f413b5 100644
+--- a/src/Converter/EmphasisConverter.php
++++ b/src/Converter/EmphasisConverter.php
+@@ -44,9 +44,32 @@ class EmphasisConverter implements ConverterInterface, ConfigurationAwareInterfa
+         $prefix = ltrim($value) !== $value ? ' ' : '';
+         $suffix = rtrim($value) !== $value ? ' ' : '';
  
-         $next = $element->getNext();
--        if ($next) {
-+        if ($next && !$this->startsWithCode($next)) {
-             $next_value = $next->getValue();
-             if ($next_value) {
-                 if (in_array(substr($next_value, 0, 2), array('- ', '* ', '+ '))) {
-@@ -53,4 +53,28 @@ class HardBreakConverter implements ConverterInterface, ConfigurationAwareInterf
-     {
-         return array('br');
-     }
++        if (trim($style) === '' && $this->endsInDashes($value)) {
++            $suffix = "\n\n";
++        }
 +
+         return $prefix . $style . trim($value) . $style . $suffix;
+     }
+ 
 +    /**
-+     * A backslash before a code span would escape its delimiter
++     * Whether a thematic break or the underline of a heading comes last, with a blank line after it. Without that, it
++     * could make a table along with the line before it.
 +     *
-+     * @param ElementInterface $element
++     * @param string $markdown
 +     *
 +     * @return bool
 +     */
-+    private function startsWithCode(ElementInterface $element)
++    private function endsInDashes($markdown)
 +    {
-+        while (true) {
-+            if ($element->getTagName() === 'code') {
-+                return true;
-+            }
-+
-+            // Text nodes have no child list at all on older versions of PHP
-+            $children = $element->hasChildren() ? $element->getChildren() : array();
-+            if ($children === array()) {
-+                return false;
-+            }
-+
-+            $element = $children[0];
++        $content = rtrim($markdown);
++        if (strpos($markdown, "\n\n", strlen($content)) === false) {
++            return false;
 +        }
++
++        // Any `>` are from blockquotes
++        return preg_match('~^\n?[ \t>]*+-++\z~', (string) substr($content, (int) strrpos($content, "\n"))) === 1;
 +    }
- }
++
+     /**
+      * @return string[]
+      */
+diff --git a/src/Converter/HardBreakConverter.php b/src/Converter/HardBreakConverter.php
+index 1be10bd631124cc593c820bb887a4e558a06b4a7..37cd44e73aa5582dc606ea0501310de413127b21 100644
+--- a/src/Converter/HardBreakConverter.php
++++ b/src/Converter/HardBreakConverter.php
+@@ -28,22 +28,7 @@ class HardBreakConverter implements ConverterInterface, ConfigurationAwareInterf
+      */
+     public function convert(ElementInterface $element)
+     {
+-        $return = $this->config->getOption('hard_break') ? "\n" : "  \n";
+-
+-        $next = $element->getNext();
+-        if ($next) {
+-            $next_value = $next->getValue();
+-            if ($next_value) {
+-                if (in_array(substr($next_value, 0, 2), array('- ', '* ', '+ '))) {
+-                    $parent = $element->getParent();
+-                    if ($parent && $parent->getTagName() == 'li') {
+-                        $return .= '\\';
+-                    }
+-                }
+-            }
+-        }
+-
+-        return $return;
++        return $this->config->getOption('hard_break') ? "\n" : "  \n";
+     }
+ 
+     /**
 diff --git a/src/Converter/HeaderConverter.php b/src/Converter/HeaderConverter.php
 index 3538332635709270dbd0e4661b330a2baff9d75e..336ff6d92c858dd9ea0a9d929994ff17e75a818b 100644
 --- a/src/Converter/HeaderConverter.php
@@ -427,7 +709,7 @@ index 3538332635709270dbd0e4661b330a2baff9d75e..336ff6d92c858dd9ea0a9d929994ff17
  
          return $content . "\n" . str_repeat($underline, $length) . "\n\n";
 diff --git a/src/Converter/ImageConverter.php b/src/Converter/ImageConverter.php
-index 657c769c2f07e2109ce4d23ee6f1e0c133521c0d..0332d8e31c826516cd6d11e27ea01070174cd3db 100644
+index 657c769c2f07e2109ce4d23ee6f1e0c133521c0d..3819dffb142611026c1ba45b14e52a26cea4d55f 100644
 --- a/src/Converter/ImageConverter.php
 +++ b/src/Converter/ImageConverter.php
 @@ -3,6 +3,7 @@
@@ -445,7 +727,7 @@ index 657c769c2f07e2109ce4d23ee6f1e0c133521c0d..0332d8e31c826516cd6d11e27ea01070
 -        $src = $element->getAttribute('src');
 -        $alt = $element->getAttribute('alt');
 -        $title = $element->getAttribute('title');
-+        $src = LinkSyntax::escapeDestination($element->getAttribute('src'));
++        $src = LinkSyntax::escapeEntities(LinkSyntax::escapeDestination($element->getAttribute('src')));
 +        $alt = LinkSyntax::escapeText($element->getAttribute('alt'));
 +        $title = LinkSyntax::escapeText($element->getAttribute('title'));
  
@@ -458,7 +740,7 @@ index 657c769c2f07e2109ce4d23ee6f1e0c133521c0d..0332d8e31c826516cd6d11e27ea01070
  
          return '![' . $alt . '](' . $src . ')';
 diff --git a/src/Converter/LinkConverter.php b/src/Converter/LinkConverter.php
-index ed52619d2b3d8e67edd9df57b5298a458791cb10..2799f97ba3423683b5baffbaf0b3bbdbc37fb71e 100644
+index ed52619d2b3d8e67edd9df57b5298a458791cb10..86fb83e6387ec2bf6a063b9c5e7b82c85a24f903 100644
 --- a/src/Converter/LinkConverter.php
 +++ b/src/Converter/LinkConverter.php
 @@ -5,6 +5,8 @@ namespace League\HTMLToMarkdown\Converter;
@@ -470,7 +752,7 @@ index ed52619d2b3d8e67edd9df57b5298a458791cb10..2799f97ba3423683b5baffbaf0b3bbdb
  
  class LinkConverter implements ConverterInterface, ConfigurationAwareInterface
  {
-@@ -27,25 +29,22 @@ class LinkConverter implements ConverterInterface, ConfigurationAwareInterface
+@@ -27,25 +29,24 @@ class LinkConverter implements ConverterInterface, ConfigurationAwareInterface
       */
      public function convert(ElementInterface $element)
      {
@@ -480,18 +762,23 @@ index ed52619d2b3d8e67edd9df57b5298a458791cb10..2799f97ba3423683b5baffbaf0b3bbdb
 +        $title = LinkSyntax::escapeText($element->getAttribute('title'));
          $text = trim($element->getValue(), "\t\n\r\0\x0B");
  
++        $destination = LinkSyntax::escapeEntities($href);
++
          if ($title !== '') {
-             $markdown = '[' . $text . '](' . $href . ' "' . $title . '")';
-         } elseif ($href === $text && $this->isValidAutolink($href)) {
+-            $markdown = '[' . $text . '](' . $href . ' "' . $title . '")';
+-        } elseif ($href === $text && $this->isValidAutolink($href)) {
++            $markdown = '[' . $text . '](' . $destination . ' "' . $title . '")';
++        } elseif ($destination === $href && $href === str_replace('&#94;', '^', $text) && $this->isValidAutolink($href)) {
              $markdown = '<' . $href . '>';
 -        } elseif ($href === 'mailto:' . $text && $this->isValidEmail($text)) {
-+        } elseif ($href === 'mailto:' . $text && $this->isValidEmail($text) && strpbrk($text[0], '!?') === false) {
++        } elseif ($href === 'mailto:' . $text && $this->isValidEmail($text) && strpbrk($text[0], '!?') === false && $this->canBeAutolink($text)) {
              $markdown = '<' . $text . '>';
          } else {
 -            if (stristr($href, ' ')) {
 -                $href = '<'.$href.'>';
 -            }
-             $markdown = '[' . $text . '](' . $href . ')';
+-            $markdown = '[' . $text . '](' . $href . ')';
++            $markdown = '[' . $text . '](' . $destination . ')';
          }
  
          if (!$href) {
@@ -500,8 +787,36 @@ index ed52619d2b3d8e67edd9df57b5298a458791cb10..2799f97ba3423683b5baffbaf0b3bbdb
          }
  
          return $markdown;
+@@ -66,8 +67,25 @@ class LinkConverter implements ConverterInterface, ConfigurationAwareInterface
+      */
+     private function isValidAutolink($href)
+     {
+-        $useAutolinks = $this->config->getOption('use_autolinks');
+-        return $useAutolinks && (preg_match('/^[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*/i', $href) === 1);
++        return $this->canBeAutolink($href) && (preg_match('/^[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*/i', $href) === 1);
++    }
++
++    /**
++     * Where Markdown isn't parsed, a browser takes an autolink for a tag, with anything after a `/` in it as an attribute.
++     *
++     * Parsers disagree on where that is, such as after a blank line inside of a <div>, so anything which could give an
++     * attribute a value is never autolinked. No meaningful attribute has a `?` or `#` in its name, which leaves query
++     * strings alone, but a quoted value in one could be followed by another attribute.
++     *
++     * @param string $target
++     *
++     * @return bool
++     */
++    private function canBeAutolink($target)
++    {
++        return $this->config->getOption('use_autolinks')
++            && $this->config->getOption(RawHtml::MIGHT_NOT_BE_PARSED) !== true
++            && preg_match('~=\'|/[^/=?#]++=~', $target) === 0;
+     }
+ 
+     /**
 diff --git a/src/Converter/ListItemConverter.php b/src/Converter/ListItemConverter.php
-index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..958c27fbe1e7599b243f0526813ce0cb3236a9aa 100644
+index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..0e7b0eaf60567a70459803961263cc4c84a0cc41 100644
 --- a/src/Converter/ListItemConverter.php
 +++ b/src/Converter/ListItemConverter.php
 @@ -5,6 +5,7 @@ namespace League\HTMLToMarkdown\Converter;
@@ -529,7 +844,7 @@ index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..958c27fbe1e7599b243f0526813ce0cb
 +        }
 +
 +        if ($isIndented) {
-+            $value = trim(str_replace("\n", "\n" . $prefixForParagraph, $value));
++            $value = trim(str_replace(array("\r\n", "\r", "\n"), array("\n", "\n", "\n" . $prefixForParagraph), $value));
 +        }
  
          // If list item is the first in a nested list, add a newline before it
@@ -569,8 +884,71 @@ index c56ab89cdf78d1535228a0d2ae8aaafe6d67c2a5..958c27fbe1e7599b243f0526813ce0cb
      }
  
      /**
+diff --git a/src/Converter/ParagraphConverter.php b/src/Converter/ParagraphConverter.php
+index 7207b81a6bf0633996013954441f851493473df3..6ad8b0c70d04128134845ac0f321a6e5775e0bf5 100644
+--- a/src/Converter/ParagraphConverter.php
++++ b/src/Converter/ParagraphConverter.php
+@@ -23,7 +23,10 @@ class ParagraphConverter implements ConverterInterface
+              * Some special characters need to be escaped based on the position that they appear
+              * The following function will deal with those special cases.
+              */
+-            $markdown .= $this->escapeSpecialCharacters($line);
++            $trimmed = ltrim($line, ' ');
++
++            // Escaping leaves out any spaces, but they could be all that's between this and whatever is before the paragraph
++            $markdown .= $markdown === '' && $trimmed !== $line ? ' ' . $this->escapeSpecialCharacters($trimmed) : $this->escapeSpecialCharacters($line);
+             $markdown .= "\n";
+         }
+ 
+@@ -46,7 +49,6 @@ class ParagraphConverter implements ConverterInterface
+     private function escapeSpecialCharacters($line)
+     {
+         $line = $this->escapeFirstCharacters($line);
+-        $line = $this->escapeOtherCharacters($line);
+         $line = $this->escapeOtherCharactersRegex($line);
+ 
+         return $line;
+@@ -79,27 +81,6 @@ class ParagraphConverter implements ConverterInterface
+         return $line;
+     }
+ 
+-    /**
+-     * @param string $line
+-     *
+-     * @return string
+-     */
+-    private function escapeOtherCharacters($line)
+-    {
+-        $escapable = array(
+-            '<!--'
+-        );
+-
+-        foreach ($escapable as $i) {
+-            if (strpos($line, $i) !== false) {
+-                // Found an escapable character, escaping it
+-                $line = substr_replace($line, '\\', strpos($line, $i), 0);
+-            }
+-        }
+-
+-        return $line;
+-    }
+-
+     /**
+      * @param string $line
+      *
+@@ -110,7 +91,9 @@ class ParagraphConverter implements ConverterInterface
+         $regExs = array(
+             // Match numbers ending on ')' or '.' that are at the beginning of the line.
+             // They will be escaped if immediately followed by a space or newline.
+-            '/^[0-9]+(?=(\)|\.)( |$))/'
++            '/^[0-9]+(?=(\)|\.)( |$))/',
++            // A line such as `:-` would make a table out of the one before it, in parsers which support them
++            '/^\s*+(?=:-++:?\s*+$|-++:\s*+$)/'
+         );
+ 
+         foreach ($regExs as $i) {
 diff --git a/src/Converter/PreformattedConverter.php b/src/Converter/PreformattedConverter.php
-index 321c898b132ebf2ddade1f99350905cd3b6f56bf..58192a9aea737f5f9630d0dde6f443a871196aaa 100644
+index 321c898b132ebf2ddade1f99350905cd3b6f56bf..2abc5a02104fe94056c8dc7d77791cd0a7fdcea3 100644
 --- a/src/Converter/PreformattedConverter.php
 +++ b/src/Converter/PreformattedConverter.php
 @@ -2,10 +2,27 @@
@@ -602,7 +980,7 @@ index 321c898b132ebf2ddade1f99350905cd3b6f56bf..58192a9aea737f5f9630d0dde6f443a8
      /**
       * @param ElementInterface $element
       *
-@@ -13,27 +30,43 @@ class PreformattedConverter implements ConverterInterface
+@@ -13,39 +30,71 @@ class PreformattedConverter implements ConverterInterface
       */
      public function convert(ElementInterface $element)
      {
@@ -620,11 +998,9 @@ index 321c898b132ebf2ddade1f99350905cd3b6f56bf..58192a9aea737f5f9630d0dde6f443a8
 -        $lastBacktick = strrpos(trim($pre_content), '`');
 -        if ($firstBacktick === 0 && $lastBacktick === strlen(trim($pre_content)) - 1) {
 -            return $pre_content . "\n\n";
-+        if (RawHtml::cannotBeFenced($element, $this->config)) {
-+            return RawHtml::fromCode($this->getContent($element), 'pre');
-+        }
++        $code_block = RawHtml::cannotBeFenced($element, $this->config) ? null : $this->convertToFencedCodeBlock($element);
 +
-+        return $this->convertToFencedCodeBlock($element) . "\n\n";
++        return $code_block === null ? RawHtml::fromCode($this->getContent($element), 'pre') : $code_block . "\n\n";
 +    }
 +
 +    /**
@@ -640,11 +1016,12 @@ index 321c898b132ebf2ddade1f99350905cd3b6f56bf..58192a9aea737f5f9630d0dde6f443a8
 +    /**
 +     * @param ElementInterface $element
 +     *
-+     * @return string
++     * @return string|null
 +     */
 +    private function convertToFencedCodeBlock(ElementInterface $element)
 +    {
-+        $pre_content = $this->getContent($element);
++        // Markdown ends a line at any of these, but whatever is around this only indents or prefixes lines ending in `\n`
++        $pre_content = str_replace(array("\r\n", "\r"), "\n", $this->getContent($element));
 +
 +        // A nested code tag has already been converted into a fenced code block, so there's nothing more to convert
 +        $trimmed_content = trim($pre_content);
@@ -660,14 +1037,20 @@ index 321c898b132ebf2ddade1f99350905cd3b6f56bf..58192a9aea737f5f9630d0dde6f443a8
 +            return "```\n```";
          }
  
-         // Normalizing new lines
-@@ -44,8 +77,24 @@ class PreformattedConverter implements ConverterInterface
+-        // Normalizing new lines
+-        $pre_content = preg_replace('/\r\n|\r|\n/', "\n", $pre_content);
+-
+         // Ensure there's a newline at the end
+         if (strrpos($pre_content, "\n") !== strlen($pre_content) - strlen("\n")) {
              $pre_content .= "\n";
          }
  
 -        // Use three backticks
 -        return "```\n" . $pre_content . "```\n\n";
 +        $fence = Backticks::fenceFor($pre_content);
++        if (strlen($fence) > Backticks::MAX_FENCE_LENGTH) {
++            return null;
++        }
 +
 +        return $fence . "\n" . $pre_content . $fence;
 +    }
@@ -679,32 +1062,52 @@ index 321c898b132ebf2ddade1f99350905cd3b6f56bf..58192a9aea737f5f9630d0dde6f443a8
 +     */
 +    private function isFencedCodeBlock($markdown)
 +    {
-+        if (preg_match('/^(`{3,})[^`\n]*\n(.*\n)?\1\z/s', $markdown, $matches) !== 1) {
++        // Some parsers would take a line with a `|` in it as the start of a table instead, depending on the next line
++        if (preg_match('/^(`{3,})[^`|\n]*\n(.*\n)?\1\z/s', $markdown, $matches) !== 1) {
 +            return false;
 +        }
 +
 +        // Anything else containing a fence of its own would end the block early
-+        return Backticks::longestRun(isset($matches[2]) ? $matches[2] : '') < strlen($matches[1]);
++        return strlen($matches[1]) <= Backticks::MAX_FENCE_LENGTH && Backticks::longestRun(isset($matches[2]) ? $matches[2] : '') < strlen($matches[1]);
      }
  
      /**
 diff --git a/src/Converter/TextConverter.php b/src/Converter/TextConverter.php
-index 6236a1e9dbc00cae03097f5e2d2a1d9a08a1bcc6..027bf171671966c446614985bd13de93db6544c8 100644
+index 6236a1e9dbc00cae03097f5e2d2a1d9a08a1bcc6..a93faf215b6729ffd15e6f34f54ac0712c3713f1 100644
 --- a/src/Converter/TextConverter.php
 +++ b/src/Converter/TextConverter.php
-@@ -2,7 +2,11 @@
+@@ -2,10 +2,29 @@
  
  namespace League\HTMLToMarkdown\Converter;
  
 +use League\HTMLToMarkdown\Backticks;
++use League\HTMLToMarkdown\Configuration;
++use League\HTMLToMarkdown\ConfigurationAwareInterface;
 +use League\HTMLToMarkdown\Element;
  use League\HTMLToMarkdown\ElementInterface;
 +use League\HTMLToMarkdown\PrecedingMarkdown;
 +use League\HTMLToMarkdown\RawHtml;
  
- class TextConverter implements ConverterInterface
+-class TextConverter implements ConverterInterface
++class TextConverter implements ConverterInterface, ConfigurationAwareInterface
  {
-@@ -21,21 +25,66 @@ class TextConverter implements ConverterInterface
++    /**
++     * @var Configuration|null
++     */
++    protected $config;
++
++    /**
++     * @param Configuration $config
++     */
++    public function setConfig(Configuration $config)
++    {
++        $this->config = $config;
++    }
++
+     /**
+      * @param ElementInterface $element
+      *
+@@ -21,21 +40,136 @@ class TextConverter implements ConverterInterface
          // Replace sequences of invisible characters with spaces
          $markdown = preg_replace('~\s+~u', ' ', $markdown);
  
@@ -712,12 +1115,18 @@ index 6236a1e9dbc00cae03097f5e2d2a1d9a08a1bcc6..027bf171671966c446614985bd13de93
 -        if ($element->getParent() && $element->getParent()->getTagName() !== 'div') {
 -            $markdown = preg_replace('~([*_\\[\\]\\\\])~u', '\\\\$1', $markdown);
 +        // Escape the following characters: '*', '_', '[', ']', '|' and '\'
-+        $isEscaped = $element->getParent() && $element->getParent()->getTagName() !== 'div';
++        $isEscaped = !$this->isInsideKeptDiv($element->getParent());
 +        if ($isEscaped) {
 +            $markdown = preg_replace('~([*_\\[\\]|\\\\])~u', '\\\\$1', $markdown);
++            $markdown = preg_replace('~^#~u', '\\\\#', $markdown);
          }
  
-         $markdown = preg_replace('~^#~u', '\\\\#', $markdown);
+-        $markdown = preg_replace('~^#~u', '\\\\#', $markdown);
++        // It would otherwise start a list inside of the item
++        if (preg_match('~^[-+] ~', $markdown) === 1 && $this->isAfterBreakInListItem($element)) {
++            // Any `*` is already escaped
++            $markdown = '\\' . $markdown;
++        }
  
          if ($markdown === ' ') {
              $next = $element->getNext();
@@ -730,18 +1139,83 @@ index 6236a1e9dbc00cae03097f5e2d2a1d9a08a1bcc6..027bf171671966c446614985bd13de93
 -        return htmlspecialchars($markdown, ENT_NOQUOTES, 'UTF-8');
 +        $markdown = htmlspecialchars($markdown, ENT_NOQUOTES, 'UTF-8');
 +
-+        // A pipe could otherwise make a table out of its line, cutting through any code span on the line above
++        // A backslash would show where the <div> keeps its text in an HTML block, but a blank line inside of it ends
++        // the block, and the <div> could be in the middle of a line, where it's parsed. Markdown takes these as text.
++        // An underscore can only make emphasis or a thematic break, and as an entity would break up an autolink in GFM.
 +        if (!$isEscaped) {
-+            $markdown = str_replace('|', '&#124;', $markdown);
++            $markdown = strtr($markdown, array('*' => '&#42;', '[' => '&#91;', '\\' => '&#92;', ']' => '&#93;', '|' => '&#124;'));
++            $markdown = preg_replace('~^#~u', '&#35;', $markdown);
++        }
++
++        // Right after the `[` of a link, or before one, this would make a footnote out of it with parsers which support them.
++        // Some of those would end it at a `]` in code, taking in the backtick before that.
++        if (strpos($markdown, '^') !== false) {
++            $pattern = $element->isDescendantOf('a') ? '~^\s*+\K\^|\^(?=\s*+\z)~u' : '~\^\z~u';
++            $markdown = preg_replace($pattern, '&#94;', $markdown);
 +        }
 +
 +        $markdown = Backticks::escapeText($markdown);
 +
 +        // These could start a code block, which any `~~~` inside of a <pre> would then end.
 +        // Text split across nodes could still add up to a fence, which has to begin with one having nothing after its tildes
-+        return preg_replace_callback('/~{3,}+|^[^\p{L}~]*+\K~{1,2}+\z/u', function (array $matches) {
++        $markdown = preg_replace_callback('/~{3,}+|^[^\p{L}~]*+\K~{1,2}+\z/u', function (array $matches) {
 +            return str_repeat('&#126;', strlen($matches[0]));
 +        }, $markdown);
++
++        // On a line of its own, such as `:-`, this would make a table out of the line before it, and any `|` in code after
++        // it would then end the code. Text split across nodes could add up to one. As `- ` can't, it's left as a list marker.
++        if (preg_match('~^\s*+\K(?!-\s)[:-](?=[:-]*+\s*+\z)~u', $markdown, $matches, PREG_OFFSET_CAPTURE) === 1 && $this->mightStartLine($element)) {
++            $markdown = substr_replace($markdown, $matches[0][0] === ':' ? '&#58;' : '&#45;', $matches[0][1], 1);
++        }
++
++        return $markdown;
++    }
++
++    /**
++     * Whether the text could end up at the start of a line, after another line of the same paragraph
++     *
++     * @param ElementInterface $element
++     *
++     * @return bool
++     */
++    private function mightStartLine(ElementInterface $element)
++    {
++        // Paragraphs escape each of their lines
++        if ($element->isDescendantOf('p')) {
++            return false;
++        }
++
++        // These put a marker before their contents. So does a blockquote, but it could carry on another one before it.
++        return PrecedingMarkdown::endsInNewline($element, array_flip(array('h3', 'h4', 'h5', 'h6', 'li')));
++    }
++
++    /**
++     * Whether the text starts a line of a list item other than its first, with no other block in between
++     *
++     * @param ElementInterface $element
++     *
++     * @return bool
++     */
++    private function isAfterBreakInListItem(ElementInterface $element)
++    {
++        $parent = $element->getParent();
++        while ($parent !== null && !RawHtml::isBlockTag($parent->getTagName())) {
++            $parent = $parent->getParent();
++        }
++
++        return $parent !== null && $parent->getTagName() === 'li' && PrecedingMarkdown::endsInNewline($element, array('li' => true));
++    }
++
++    /**
++     * @param ElementInterface|null $parent
++     *
++     * @return bool
++     */
++    private function isInsideKeptDiv($parent)
++    {
++        return $parent !== null
++            && $parent->getTagName() === 'div'
++            && !($this->config !== null && $this->config->getOption('strip_tags', false));
 +    }
 +
 +    /**
@@ -777,10 +1251,10 @@ index 6236a1e9dbc00cae03097f5e2d2a1d9a08a1bcc6..027bf171671966c446614985bd13de93
  
      /**
 diff --git a/src/Element.php b/src/Element.php
-index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ffa0624d80 100644
+index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..7feb7e7baefa96a4e9a2ea5cdcaeaca5ad2177e7 100644
 --- a/src/Element.php
 +++ b/src/Element.php
-@@ -14,6 +14,11 @@ class Element implements ElementInterface
+@@ -14,6 +14,26 @@ class Element implements ElementInterface
       */
      private $nextCached;
  
@@ -789,10 +1263,25 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
 +     */
 +    private $siblingPositions;
 +
++    const MAX_TEXTS = 200;
++
++    /**
++     * Text nodes looked at recently, and the ends of their values, as many elements can come after the same ones and
++     * getting a value copies all of it. They're grouped by parent, and only kept until that's converted as well.
++     *
++     * @var array<int, array{\DOMNode, array<int, array{\DOMNode, string}>}>
++     */
++    private static $texts = array();
++
++    /**
++     * @var int
++     */
++    private static $textCount = 0;
++
      public function __construct(\DOMNode $node)
      {
          $this->node = $node;
-@@ -83,7 +88,42 @@ class Element implements ElementInterface
+@@ -83,7 +103,211 @@ class Element implements ElementInterface
       */
      public function getParent()
      {
@@ -813,15 +1302,184 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
 +    /**
 +     * @internal
 +     *
++     * @return ElementInterface|null
++     */
++    public function getPreviousSibling()
++    {
++        return $this->node->previousSibling !== null ? new static($this->node->previousSibling) : null;
++    }
++
++    /**
++     * @internal
++     *
 +     * @return iterable<string> The current value of each earlier sibling, nearest first
 +     */
 +    public function getPrecedingSiblingValues()
 +    {
++        $parent = $this->node->parentNode;
++        if ($parent === null) {
++            return;
++        }
++
 +        for ($sibling = $this->node->previousSibling; $sibling !== null; $sibling = $sibling->previousSibling) {
 +            // Anything else was never converted, such as the declarations before the root element
 +            if ($sibling->nodeType === XML_TEXT_NODE) {
-+                yield $sibling->textContent;
++                yield self::getEndOfText($sibling, $parent);
 +            }
++        }
++    }
++
++    /**
++     * @return string
++     */
++    private static function getEndOfText(\DOMNode $node, \DOMNode $parent)
++    {
++        // These can't be reused by other nodes while these are remembered
++        $parentId = spl_object_id($parent);
++        $id = spl_object_id($node);
++        if (isset(self::$texts[$parentId][1][$id])) {
++            return self::$texts[$parentId][1][$id][1];
++        }
++
++        $text = $node->textContent;
++        if ($text === '') {
++            return '';
++        }
++
++        if (self::$textCount >= self::MAX_TEXTS) {
++            self::swapTexts();
++        }
++
++        $text = PrecedingMarkdown::shorten($text);
++        if (!isset(self::$texts[$parentId])) {
++            self::$texts[$parentId] = array($parent, array());
++        }
++
++        self::$texts[$parentId][1][$id] = array($node, $text);
++        self::$textCount++;
++
++        return $text;
++    }
++
++    /**
++     * Replaces what is remembered, so that a conversion inside of another one doesn't make that one start over
++     *
++     * @internal
++     *
++     * @param array{array<int, array{\DOMNode, array<int, array{\DOMNode, string}>}>, int} $state
++     *
++     * @return array{array<int, array{\DOMNode, array<int, array{\DOMNode, string}>}>, int} The previous state
++     */
++    public static function swapTexts(array $state = array(array(), 0))
++    {
++        $previous = array(self::$texts, self::$textCount);
++
++        list(self::$texts, self::$textCount) = $state;
++
++        return $previous;
++    }
++
++    private static function forgetTextsIn(\DOMNode $parent)
++    {
++        $id = spl_object_id($parent);
++        if (!isset(self::$texts[$id])) {
++            return;
++        }
++
++        self::$textCount -= count(self::$texts[$id][1]);
++        unset(self::$texts[$id]);
++    }
++
++    /**
++     * Escapes a `!` at the end of what was output for the nearest earlier sibling with any output, unless it is escaped already
++     *
++     * @internal
++     *
++     * @param bool $mightNotBeParsed Whether this might be where Markdown isn't parsed, so that a backslash could show
++     *
++     * @return array{int, bool}|null Set where nothing but whitespace and then backslashes was output before the `!`, so that
++     *                               any before the parent may count as well: how many there are now, and whether one was added
++     */
++    public function escapePrecedingExclamationMark($mightNotBeParsed)
++    {
++        for ($sibling = $this->node->previousSibling; $sibling !== null && $sibling->nodeType === XML_TEXT_NODE; $sibling = $sibling->previousSibling) {
++            $markdown = $sibling->textContent;
++            if ($markdown === '') {
++                continue;
++            }
++
++            if (substr($markdown, -1) !== '!') {
++                break;
++            }
++
++            $markdown = (string) substr($markdown, 0, -1);
++            list($backslashes, $isAtStart) = self::countBackslashesBefore($sibling, $markdown);
++
++            $isAdded = $backslashes % 2 === 0;
++            if ($isAdded) {
++                $sibling->nodeValue = $markdown . ($mightNotBeParsed ? '&#33;' : '\\!');
++                if ($this->node->parentNode !== null) {
++                    self::forgetTextsIn($this->node->parentNode);
++                }
++            }
++
++            if ($mightNotBeParsed) {
++                return null;
++            }
++
++            return $isAtStart ? array($backslashes + (int) $isAdded, $isAdded) : null;
++        }
++
++        return null;
++    }
++
++    /**
++     * @internal
++     *
++     * @return array{int, bool} How many backslashes end what was output for the earlier siblings, and whether nothing but
++     *                          whitespace, which the parent might trim, was output before them
++     */
++    public function countPrecedingBackslashes()
++    {
++        return self::countBackslashesBefore($this->node, '');
++    }
++
++    /**
++     * Only a whole run of backslashes says whether the last one is itself escaped, and it can span several siblings
++     *
++     * @param string $markdown
++     *
++     * @return array{int, bool}
++     */
++    private static function countBackslashesBefore(\DOMNode $node, $markdown)
++    {
++        $backslashes = 0;
++        $isCounting = true;
++        while (true) {
++            if ($isCounting) {
++                $trimmed = rtrim($markdown, '\\');
++                $backslashes += strlen($markdown) - strlen($trimmed);
++                $markdown = $trimmed;
++                $isCounting = $markdown === '';
++            }
++
++            $isBlank = trim($markdown) === '';
++            $node = $node->previousSibling;
++            if (!$isBlank || $node === null || $node->nodeType !== XML_TEXT_NODE) {
++                return array($backslashes, $isBlank && $node === null);
++            }
++
++            $markdown = $node->textContent;
++        }
++    }
++
++    /**
++     * @internal
++     */
++    public function removeChildren()
++    {
++        while ($this->node->firstChild !== null) {
++            $this->node->removeChild($this->node->firstChild);
 +        }
 +    }
 +
@@ -836,7 +1494,7 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
      }
  
      /**
-@@ -100,9 +140,12 @@ class Element implements ElementInterface
+@@ -100,9 +324,12 @@ class Element implements ElementInterface
      public function getChildren()
      {
          $ret = array();
@@ -850,12 +1508,15 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
          }
  
          return $ret;
-@@ -174,7 +217,13 @@ class Element implements ElementInterface
+@@ -174,7 +401,16 @@ class Element implements ElementInterface
      public function setFinalMarkdown($markdown)
      {
          $markdown_node = $this->node->ownerDocument->createTextNode($markdown);
 -        $this->node->parentNode->replaceChild($markdown_node, $this->node);
 +        $this->node->parentNode->insertBefore($markdown_node, $this->node);
++
++        // Nothing inside of it can be looked at from here on
++        self::forgetTextsIn($this->node);
 +
 +        // Replacing or removing a child directly takes time proportional to how many siblings come before it,
 +        // on older versions of PHP, whereas the only child of a fragment is found straight away
@@ -865,7 +1526,7 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
      }
  
      /**
-@@ -182,7 +231,12 @@ class Element implements ElementInterface
+@@ -182,7 +418,27 @@ class Element implements ElementInterface
       */
      public function getChildrenAsString()
      {
@@ -876,10 +1537,25 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
 +        $document->appendChild($document->importNode($this->node, true));
 +
 +        return $document->C14N();
++    }
++
++    /**
++     * Returns the same as getChildrenAsString() for anything other than an element, and an element without its children
++     *
++     * @internal
++     *
++     * @return string
++     */
++    public function getWithoutChildrenAsString()
++    {
++        $document = new \DOMDocument();
++        $document->appendChild($document->importNode($this->node, !$this->node instanceof \DOMElement));
++
++        return $document->C14N();
      }
  
      /**
-@@ -190,24 +244,53 @@ class Element implements ElementInterface
+@@ -190,24 +446,53 @@ class Element implements ElementInterface
       */
      public function getSiblingPosition()
      {
@@ -942,23 +1618,133 @@ index 80ae7a911ede393db0cc2d7599ee665b9e76bbf1..4a2e74a2eac1b5c45744fbecded3e3ff
      /**
       * @return int
       */
+diff --git a/src/Encodings.php b/src/Encodings.php
+new file mode 100644
+index 0000000000000000000000000000000000000000..cad30f0a6a546adcc45ca56371d013d1c39c5b3c
+--- /dev/null
++++ b/src/Encodings.php
+@@ -0,0 +1,84 @@
++<?php
++
++declare(strict_types=1);
++
++namespace League\HTMLToMarkdown;
++
++/**
++ * @internal
++ */
++final class Encodings
++{
++    /**
++     * Every label, separated by spaces, of an encoding which browsers would decode a document with if a <meta> tag in it
++     * had that label. They take others for UTF-8 or windows-1252 there, such as UTF-16, or don't decode them at all.
++     *
++     * @see https://encoding.spec.whatwg.org/#names-and-labels
++     */
++    private const SUPPORTED = ' '
++        . 'unicode-1-1-utf-8 unicode11utf8 unicode20utf8 utf-8 utf8 x-unicode20utf8 '
++        . '866 cp866 csibm866 ibm866 '
++        . 'csisolatin2 iso-8859-2 iso-ir-101 iso8859-2 iso88592 iso_8859-2 iso_8859-2:1987 l2 '
++        . 'latin2 '
++        . 'csisolatin3 iso-8859-3 iso-ir-109 iso8859-3 iso88593 iso_8859-3 iso_8859-3:1988 l3 '
++        . 'latin3 '
++        . 'csisolatin4 iso-8859-4 iso-ir-110 iso8859-4 iso88594 iso_8859-4 iso_8859-4:1988 l4 '
++        . 'latin4 '
++        . 'csisolatincyrillic cyrillic iso-8859-5 iso-ir-144 iso8859-5 iso88595 iso_8859-5 '
++        . 'iso_8859-5:1988 '
++        . 'arabic asmo-708 csiso88596e csiso88596i csisolatinarabic ecma-114 iso-8859-6 '
++        . 'iso-8859-6-e iso-8859-6-i iso-ir-127 iso8859-6 iso88596 iso_8859-6 iso_8859-6:1987 '
++        . 'csisolatingreek ecma-118 elot_928 greek greek8 iso-8859-7 iso-ir-126 iso8859-7 '
++        . 'iso88597 iso_8859-7 iso_8859-7:1987 sun_eu_greek '
++        . 'csiso88598e csisolatinhebrew hebrew iso-8859-8 iso-8859-8-e iso-ir-138 iso8859-8 '
++        . 'iso88598 iso_8859-8 iso_8859-8:1988 visual csiso88598i iso-8859-8-i logical '
++        . 'csisolatin6 iso-8859-10 iso-ir-157 iso8859-10 iso885910 l6 latin6 '
++        . 'iso-8859-13 iso8859-13 iso885913 '
++        . 'iso-8859-14 iso8859-14 iso885914 '
++        . 'csisolatin9 iso-8859-15 iso8859-15 iso885915 iso_8859-15 l9 '
++        . 'iso-8859-16 '
++        . 'cskoi8r koi koi8 koi8-r koi8_r '
++        . 'koi8-ru koi8-u '
++        . 'csmacintosh mac macintosh x-mac-roman '
++        . 'dos-874 iso-8859-11 iso8859-11 iso885911 tis-620 windows-874 '
++        . 'cp1250 windows-1250 x-cp1250 '
++        . 'cp1251 windows-1251 x-cp1251 '
++        . 'ansi_x3.4-1968 ascii cp1252 cp819 csisolatin1 ibm819 iso-8859-1 iso-ir-100 iso8859-1 '
++        . 'iso88591 iso_8859-1 iso_8859-1:1987 l1 latin1 us-ascii windows-1252 x-cp1252 '
++        . 'cp1253 windows-1253 x-cp1253 '
++        . 'cp1254 csisolatin5 iso-8859-9 iso-ir-148 iso8859-9 iso88599 iso_8859-9 iso_8859-9:1989 '
++        . 'l5 latin5 windows-1254 x-cp1254 '
++        . 'cp1255 windows-1255 x-cp1255 '
++        . 'cp1256 windows-1256 x-cp1256 '
++        . 'cp1257 windows-1257 x-cp1257 '
++        . 'cp1258 windows-1258 x-cp1258 '
++        . 'x-mac-cyrillic x-mac-ukrainian '
++        . 'chinese csgb2312 csiso58gb231280 gb2312 gb_2312 gb_2312-80 gbk iso-ir-58 x-gbk '
++        . 'gb18030 '
++        . 'big5 big5-hkscs cn-big5 csbig5 x-x-big5 '
++        . 'cseucpkdfmtjapanese euc-jp x-euc-jp '
++        . 'csiso2022jp iso-2022-jp '
++        . 'csshiftjis ms932 ms_kanji shift-jis shift_jis sjis windows-31j x-sjis '
++        . 'cseuckr csksc56011987 euc-kr iso-ir-149 korean ks_c_5601-1987 ks_c_5601-1989 ksc5601 '
++        . 'ksc_5601 windows-949 ';
++
++    private const VALID_ISO_2022_JP = '/^[^\x0E\x0F\x1B\x80-\xFF]*+(?:\x1B(?:\$[@B](?:[!-~]{2})++|\([BJ][^\x0E\x0F\x1B\x80-\xFF]++))*+(?:\x1B\([BJ])?\z/';
++
++    /**
++     * Whether libxml decodes the document as browsers do, going by the encoding which it used
++     */
++    public static function isDecodedAsInBrowsers(?string $label, string $html): bool
++    {
++        $label = \strtolower(\trim($label ?? ''));
++        if ($label === '') {
++            return true;
++        }
++
++        // Invalid escape sequences could be left out, or let bytes through as ASCII, where browsers don't
++        if (\in_array($label, ['csiso2022jp', 'iso-2022-jp'], true) && \preg_match(self::VALID_ISO_2022_JP, $html) !== 1) {
++            return false;
++        }
++
++        return \in_array($label, \explode(' ', self::SUPPORTED), true);
++    }
++}
 diff --git a/src/HtmlConverter.php b/src/HtmlConverter.php
-index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098eca9914c 100644
+index 6f98e97b4eb988a841db414c8676f5b309dc58de..87d2e7cb9093495a9732ec284a71722e7aba59d6 100644
 --- a/src/HtmlConverter.php
 +++ b/src/HtmlConverter.php
-@@ -2,6 +2,11 @@
+@@ -2,6 +2,14 @@
  
  namespace League\HTMLToMarkdown;
  
 +use League\HTMLToMarkdown\Converter\ConverterInterface;
 +use League\HTMLToMarkdown\Converter\DefaultConverter;
 +use League\HTMLToMarkdown\Converter\DivConverter;
++use League\HTMLToMarkdown\Converter\HardBreakConverter;
++use League\HTMLToMarkdown\Converter\HorizontalRuleConverter;
++use League\HTMLToMarkdown\Converter\ImageConverter;
 +use League\HTMLToMarkdown\Converter\LinkConverter;
 +
  /**
   * Class HtmlConverter
   *
-@@ -21,6 +26,34 @@ class HtmlConverter implements HtmlConverterInterface
+@@ -16,11 +24,80 @@ namespace League\HTMLToMarkdown;
+  */
+ class HtmlConverter implements HtmlConverterInterface
+ {
++    const ENCODING_HINT = '<?xml encoding="UTF-8">';
++
++    /**
++     * An option of libxml which PHP has no constant for
++     */
++    const HTML_PARSE_IGNORE_ENC = 2097152;
++
++    /**
++     * The code of an error of libxml which PHP has no constant for
++     */
++    const XML_I18N_CONV_FAILED = 6003;
++
+     /**
+      * @var Environment
       */
      protected $environment;
  
@@ -970,6 +1756,13 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +     * @var bool
 +     */
 +    private $isAfterRawHtml = false;
++
++    /**
++     * Whether raw HTML has been output inside of the parent of the element being converted, at any depth
++     *
++     * @var bool
++     */
++    private $hasOutputRawHtml = false;
 +
 +    /**
 +     * Whether the element being converted is inside of inline Markdown, which is worked out once for each element
@@ -990,21 +1783,50 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +     */
 +    private $followsOtherListContent = false;
 +
++    /**
++     * Whether the Markdown output for the element converted last starts with a link, or null when nothing was output for it
++     *
++     * @var bool|null
++     */
++    private $outputStartsWithLink;
++
++    /**
++     * Set where the output for the element converted last starts with a `!` before a link, with only whitespace and
++     * then backslashes before it: how many of those there are, and whether one of them was added to escape it
++     *
++     * @var array{int, bool}|null
++     */
++    private $leadingExclamationMark;
++
++    /**
++     * Whether the last element converted has a blank line after something else in it, which trimming what it's in would keep
++     *
++     * @var bool
++     */
++    private $outputHasInnerBlankLine = false;
++
      /**
       * Constructor
       *
-@@ -104,8 +137,21 @@ class HtmlConverter implements HtmlConverterInterface
+@@ -104,8 +181,33 @@ class HtmlConverter implements HtmlConverterInterface
              throw new \InvalidArgumentException('Invalid HTML was provided');
          }
  
 +        // A converter could convert other HTML with this same instance partway through an element
 +        $wasInsideInlineMarkdown = $this->isInsideInlineMarkdown;
 +        $followedOtherContent = $this->followsOtherListContent;
++        $wasAfterRawHtml = $this->isAfterRawHtml;
++        $hadOutputRawHtml = $this->hasOutputRawHtml;
++        $mightNotBeParsed = $this->getConfig()->getOption(RawHtml::MIGHT_NOT_BE_PARSED);
++        $keptAllCodeAsHtml = $this->getConfig()->getOption(RawHtml::KEEPS_ALL_CODE_AS_HTML);
 +
 +        $this->isAfterRawHtml = false;
 +        $this->isInsideInlineMarkdown = false;
 +        $this->followsOtherListContent = false;
 +
++        $this->getConfig()->setOption(RawHtml::KEEPS_ALL_CODE_AS_HTML, $this->lacksBlockConverters());
++
++        $texts = Element::swapTexts();
          $rootElement = new Element($root);
 -        $this->convertChildren($rootElement);
 +        try {
@@ -1012,12 +1834,48 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +        } finally {
 +            $this->isInsideInlineMarkdown = $wasInsideInlineMarkdown;
 +            $this->followsOtherListContent = $followedOtherContent;
++            $this->isAfterRawHtml = $wasAfterRawHtml || $this->isAfterRawHtml;
++            $this->hasOutputRawHtml = $hadOutputRawHtml;
++            $this->getConfig()->setOption(RawHtml::MIGHT_NOT_BE_PARSED, $mightNotBeParsed);
++            $this->getConfig()->setOption(RawHtml::KEEPS_ALL_CODE_AS_HTML, $keptAllCodeAsHtml);
++            Element::swapTexts($texts);
 +        }
  
          // Store the now-modified DOMDocument as a string
          $markdown = $document->saveHTML();
-@@ -131,6 +177,11 @@ class HtmlConverter implements HtmlConverterInterface
-         $document->loadHTML('<?xml encoding="UTF-8">' . $html);
+@@ -113,6 +215,26 @@ class HtmlConverter implements HtmlConverterInterface
+         return $this->sanitize($markdown);
+     }
+ 
++    /**
++     * Whether blocks could be output without what the other converters rely on: a list item's Markdown inside of a list
++     * kept as HTML, or text on a line of its own which nothing has escaped or put a marker before
++     *
++     * @return bool
++     */
++    private function lacksBlockConverters()
++    {
++        $isMissing = function ($tag) {
++            return $this->environment->getConverterByTag($tag) instanceof DefaultConverter;
++        };
++
++        if (!$isMissing('li') && ($isMissing('ul') || $isMissing('ol'))) {
++            return true;
++        }
++
++        return $this->getConfig()->getOption('strip_tags', false)
++            && array_filter(array('blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'p'), $isMissing) !== array();
++    }
++
+     /**
+      * @param string $html
+      *
+@@ -128,9 +250,14 @@ class HtmlConverter implements HtmlConverterInterface
+         }
+ 
+         // Hack to load utf-8 HTML (from http://bit.ly/pVDyCt)
+-        $document->loadHTML('<?xml encoding="UTF-8">' . $html);
++        $this->loadHtml($document, $html);
          $document->encoding = 'UTF-8';
  
 +        $this->removeDoctype($document);
@@ -1028,10 +1886,159 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
          if ($this->getConfig()->getOption('suppress_errors')) {
              libxml_clear_errors();
          }
-@@ -138,6 +189,144 @@ class HtmlConverter implements HtmlConverterInterface
+@@ -138,6 +265,293 @@ class HtmlConverter implements HtmlConverterInterface
          return $document;
      }
  
++    /**
++     * @param string $html
++     */
++    private function loadHtml(\DOMDocument $document, $html)
++    {
++        $candidates = array($html);
++        if (preg_match('//u', $html) !== 1) {
++            // Any other encoding which is declared might be supported, but only applies to what comes after that
++            preg_match_all('/<meta\s[^<]*?charset/i', $html, $matches, PREG_OFFSET_CAPTURE);
++            $offsets = array_column($matches[0], 1);
++            $candidates = $offsets === array() ? array() : array($html);
++            // Not everything which looks like a declaration is one, such as in a comment
++            foreach (array_unique(array(reset($offsets), end($offsets))) as $offset) {
++                if ($offset !== false) {
++                    $candidates[] = $this->replaceInvalidUtf8(substr($html, 0, $offset)) . substr($html, $offset);
++                }
++            }
++
++            $candidates[] = $this->replaceInvalidUtf8($html);
++        }
++
++        foreach ($candidates as $i => $candidate) {
++            $this->parseHtml($document, $candidate);
++            // Some that browsers don't support, such as UTF-7, can turn harmless text into tags. Checking the declarations
++            // themselves could miss one, as they can be written in many ways.
++            if (!Encodings::isDecodedAsInBrowsers($document->encoding, $candidate) || $this->failsToDecode($document->encoding, $candidate)) {
++                // Older versions of libxml could end a comment at any control characters which it would have decoded
++                $html = preg_replace('/[\x01-\x08\x0B\x0E-\x1F]/', "\u{FFFD}", $this->replaceInvalidUtf8($html));
++                $this->parseHtml($document, $html, true);
++
++                return;
++            }
++
++            // Newer versions of libxml ignore the declaration, and replace anything invalid or leave out everything after it
++            $isTakenForUtf8 = $document->encoding === 'UTF-8' && preg_match('//u', $candidate) !== 1;
++            if ($i === count($candidates) - 1 || (!$isTakenForUtf8 && !$this->hasInvalidUtf8($document))) {
++                return;
++            }
++        }
++    }
++
++    /**
++     * @param string $html
++     * @param bool $ignoresDeclaredEncoding
++     */
++    private function parseHtml(\DOMDocument $document, $html, $ignoresDeclaredEncoding = false)
++    {
++        $options = 0;
++
++        // Valid UTF-8 could only be garbled or cut off by a declaration of anything else, which older versions of libxml
++        // would otherwise go by. Some encodings only use ASCII though, such as ISO-2022-JP.
++        if ($ignoresDeclaredEncoding || preg_match('/[^\x00-\x7F]/u', $html) === 1) {
++            // Before 2.9.5, passing any option turns off this one, which is on by default there
++            $options = self::HTML_PARSE_IGNORE_ENC | (LIBXML_VERSION < 20905 ? LIBXML_NOBLANKS : 0);
++        }
++
++        $document->loadHTML(self::ENCODING_HINT . $html, $options);
++    }
++
++    /**
++     * With some encodings, older versions of libxml leave out everything they had yet to parse when a byte isn't valid,
++     * such as the start of an attribute's value or comment, whose contents would then be taken for tags
++     *
++     * @param string|null $encoding
++     * @param string $html
++     *
++     * @return bool
++     */
++    private function failsToDecode($encoding, $html)
++    {
++        // Anything else is the same in all of the encodings which browsers support
++        if ($encoding === null || strtoupper($encoding) === 'UTF-8' || preg_match('/[\x1B\x80-\xFF]/', $html) !== 1) {
++            return false;
++        }
++
++        // The errors might not be suppressed, or could include some from before, so this is done separately
++        $previousLibxmlErrorState = libxml_use_internal_errors(true);
++        $previousErrors = count(libxml_get_errors());
++        try {
++            $this->parseHtml(new \DOMDocument(), $html);
++            foreach (array_slice(libxml_get_errors(), $previousErrors) as $error) {
++                if ($error->code === self::XML_I18N_CONV_FAILED) {
++                    return true;
++                }
++            }
++        } finally {
++            libxml_use_internal_errors($previousLibxmlErrorState);
++        }
++
++        return false;
++    }
++
++    /**
++     * Older versions of libxml let some invalid bytes through, such as before an encoding is declared. One could take the
++     * end of a code span with it once the output is decoded, or cut off the rest.
++     *
++     * @return bool
++     */
++    private function hasInvalidUtf8(\DOMDocument $document)
++    {
++        $node = $document->firstChild;
++        while ($node !== null) {
++            if (!$node instanceof \DOMElement) {
++                $values = array($node->nodeValue);
++            } else {
++                $values = array($node->nodeName);
++                foreach ($node->attributes as $attribute) {
++                    $values[] = $attribute->nodeName;
++                    $values[] = $attribute->nodeValue;
++                }
++            }
++
++            foreach ($values as $value) {
++                if (preg_match('//u', (string) $value) !== 1) {
++                    return true;
++                }
++            }
++
++            $next = $node->firstChild;
++            while ($next === null && $node !== null) {
++                $next = $node->nextSibling;
++                $node = $node->parentNode;
++            }
++
++            $node = $next;
++        }
++
++        return false;
++    }
++
++    /**
++     * Takes each byte which isn't part of a valid character for Latin-1, as older versions of libxml do for most of them
++     *
++     * @param string $html
++     *
++     * @return string
++     */
++    private function replaceInvalidUtf8($html)
++    {
++        $valid = '[\x00-\x7F]++|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]'
++            . '|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}';
++
++        return preg_replace_callback('/(?:' . $valid . ')(*SKIP)(*FAIL)|[\x80-\xFF]/', function (array $matches) {
++            $byte = ord($matches[0]);
++
++            return chr(0xC0 | $byte >> 6) . chr(0x80 | $byte & 0x3F);
++        }, $html);
++    }
++
 +    /**
 +     * This can't be left until the output is a string, as entities in its identifiers have been decoded by then
 +     */
@@ -1173,17 +2180,31 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
      /**
       * Convert Children
       *
-@@ -156,15 +345,89 @@ class HtmlConverter implements HtmlConverterInterface
+@@ -150,26 +564,226 @@ class HtmlConverter implements HtmlConverterInterface
+      */
+     private function convertChildren(ElementInterface $element)
+     {
++        $this->leadingExclamationMark = null;
++        $this->outputHasInnerBlankLine = false;
++
++        // Whatever is left as it is below doesn't start with a link
++        $this->outputStartsWithLink = false;
++
+         // Don't convert HTML code inside <code> and <pre> blocks to Markdown - that should stay as HTML
+         // except if the current node is a code tag, which needs to be converted by the CodeConverter.
+-        if ($element->isDescendantOf(array('pre', 'code')) && $element->getTagName() !== 'code') {
++        // The outermost code takes the text of any code inside of it, which would otherwise be escaped again at each level.
++        if ($element->isDescendantOf(array('pre', 'code')) && ($element->getTagName() !== 'code' || $element->isDescendantOf('code'))) {
              return;
          }
  
-+        // Code kept as HTML takes the text of any code inside of it as it is
-+        if ($element->isDescendantOf('code') && !$element->isDescendantOf('pre') && $this->isWhereMarkdownMightNotBeParsed()) {
-+            return;
-+        }
-+
 +        $tag = $element->getTagName();
 +        $converter = $this->environment->getConverterByTag($tag);
++
++        if ($element instanceof Element && $this->ignoresChildren($converter) && $this->isBundled($converter)) {
++            // They could otherwise change how what comes next is converted, such as by ending a block of raw HTML
++            $element->removeChildren();
++        }
 +
 +        $wasAfterRawHtml = $this->isAfterRawHtml;
 +
@@ -1197,31 +2218,69 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +            $this->isAfterRawHtml = false;
 +        }
 +
++        $startsInRawHtml = $this->isAfterRawHtml;
++
++        $hadOutputRawHtml = $this->hasOutputRawHtml;
++        $this->hasOutputRawHtml = false;
++
          // If the node has children, convert those to Markdown first
+-        if ($element->hasChildren()) {
 +        $isInsideInlineMarkdown = $this->isInsideInlineMarkdown;
++        $childStartsWithLink = null;
++        $exclamationMark = null;
 +        $followsOtherListContent = $this->followsOtherListContent;
 +        $this->followsOtherListContent = false;
-         if ($element->hasChildren()) {
++        // Nothing in a removed element is output, and each part of it could otherwise look at everything output before it
++        if ($element->hasChildren() && !$this->isRemoved($tag)) {
++            // Any other converter could trim the blank lines which would end the raw HTML before its contents.
++            // One which extends the converter for a <div> usually keeps them, as that one does.
++            $mightNotBeParsed = $this->getConfig()->getOption(RawHtml::MIGHT_NOT_BE_PARSED);
++            $mightBeTrimmed = $startsInRawHtml && !$this->isBundled($converter) && !$converter instanceof DivConverter;
++            if ($mightBeTrimmed) {
++                $this->getConfig()->setOption(RawHtml::MIGHT_NOT_BE_PARSED, true);
++            }
++
 +            $this->isInsideInlineMarkdown = $isInsideInlineMarkdown || RawHtml::putsContentsInline($element, $followsOtherListContent);
              foreach ($element->getChildren() as $child) {
                  $this->convertChildren($child);
++                if ($mightBeTrimmed && $this->outputHasInnerBlankLine) {
++                    $this->getConfig()->setOption(RawHtml::MIGHT_NOT_BE_PARSED, $mightNotBeParsed);
++                }
++
++                if ($childStartsWithLink === null) {
++                    $childStartsWithLink = $this->outputStartsWithLink;
++                }
++
++                // Only one child can have this set, as nothing but whitespace is output before it
++                if ($this->leadingExclamationMark !== null) {
++                    $exclamationMark = $this->leadingExclamationMark;
++                }
              }
 +
 +            $this->isInsideInlineMarkdown = $isInsideInlineMarkdown;
-+        }
-+
++            $this->getConfig()->setOption(RawHtml::MIGHT_NOT_BE_PARSED, $mightNotBeParsed);
+         }
+ 
+-        // Now that child nodes have been converted, convert the original node
+-        $markdown = $this->convertToMarkdown($element);
 +        $this->followsOtherListContent = $followsOtherListContent;
 +
 +        // Now that child nodes have been converted, convert the original node.
 +        // Whatever converter it has, inline code can't be left as Markdown where that might not get parsed.
-+        if ($tag === 'code' && !$element->isDescendantOf('pre') && $this->isWhereMarkdownMightNotBeParsed()) {
++        // Without one, it isn't converted to Markdown.
++        if ($tag === 'code' && !$converter instanceof DefaultConverter && !$element->isDescendantOf('pre') && $this->isWhereMarkdownMightNotBeParsed()) {
 +            $markdown = $this->isRemoved($tag) ? '' : RawHtml::fromCode(RawHtml::getCode($element));
 +        } else {
 +            $this->getConfig()->setOption(RawHtml::IS_INSIDE_INLINE_MARKDOWN, $isInsideInlineMarkdown);
++            // Already set when a converter is converting other HTML with this same instance, to use in its own output.
++            // Tags in code aren't raw HTML, so only what came before a <pre> matters to it.
++            $mightNotBeParsed = $this->getConfig()->getOption(RawHtml::MIGHT_NOT_BE_PARSED);
++            $this->getConfig()->setOption(RawHtml::MIGHT_NOT_BE_PARSED, $mightNotBeParsed === true || $startsInRawHtml || ($tag[0] !== '#' && $this->isWhereMarkdownMightNotBeParsed($tag === 'pre' ? false : null)));
 +            try {
 +                $markdown = $this->convertToMarkdown($element);
 +            } finally {
 +                $this->getConfig()->setOption(RawHtml::IS_INSIDE_INLINE_MARKDOWN, null);
++                $this->getConfig()->setOption(RawHtml::MIGHT_NOT_BE_PARSED, $mightNotBeParsed);
 +            }
 +        }
 +
@@ -1236,13 +2295,11 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +            $this->isAfterRawHtml = true;
 +        }
 +
-+        // Nothing inside of a removed element was output at all
-+        if ($this->isRemoved($tag)) {
++        // Nothing inside of a removed element was output at all, and one can also be left out for what it contains
++        if ($this->isRemoved($tag) || ($startsHtmlBlock && $markdown === '')) {
 +            $this->isAfterRawHtml = $wasAfterRawHtml;
-         }
- 
--        // Now that child nodes have been converted, convert the original node
--        $markdown = $this->convertToMarkdown($element);
++        }
++
 +        // After a paragraph, only a number of 1 with something after it can start a list
 +        if ($leadingBlankLine === '' && $tag === 'ol' && !$isInsideInlineMarkdown && !$converter instanceof DefaultConverter && preg_match('~^\s*+1\. \S~', $markdown) !== 1) {
 +            $leadingBlankLine = $this->getMissingBlankLine($element);
@@ -1262,10 +2319,99 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +                $markdown .= "\n";
 +            }
 +        }
++
++        // Text is escaped on its own, and is by far the most common node
++        if ($tag !== '#text' && $this->needsSeparator($element, $markdown)) {
++            $markdown = ' ' . $markdown;
++        }
++
++        // List items trim the blank line which ended the raw HTML, and any converter which isn't bundled might.
++        // Where there was raw HTML in them, only one after the last tag counts.
++        $containsRawHtml = $this->hasOutputRawHtml;
++        if (!$this->isAfterRawHtml && ($wasAfterRawHtml || $containsRawHtml) && ($tag === 'li' || !$this->isBundled($converter))) {
++            $start = $containsRawHtml ? (int) strrpos($markdown, '<') : 0;
++            $this->isAfterRawHtml = strpos($markdown, "\n\n", $start) === false;
++        }
++
++        $this->hasOutputRawHtml = $hadOutputRawHtml || $containsRawHtml || $this->isAfterRawHtml;
++
++        // A `!` right before a link would make an image out of it. This is checked here rather than for the link
++        // itself, since only now is it known whether anything output around the link separates the two.
++        // A `[` in text is escaped on its own.
++        $startsWithLink = $markdown !== '' && $markdown[0] === '[' && ($converter instanceof LinkConverter || $childStartsWithLink === true);
++        if ($startsWithLink && $element instanceof Element) {
++            $exclamationMark = $element->escapePrecedingExclamationMark($this->isWhereMarkdownMightNotBeParsed($wasAfterRawHtml));
++        } elseif ($exclamationMark !== null && $element instanceof Element) {
++            list($markdown, $exclamationMark) = $this->escapeLeadingExclamationMark($element, $markdown, $exclamationMark);
++        }
  
          // Create a DOM text node containing the Markdown equivalent of the original node
  
-@@ -188,9 +451,8 @@ class HtmlConverter implements HtmlConverterInterface
+         // Replace the old $node e.g. '<h3>Title</h3>' with the new $markdown_node e.g. '### Title'
+         $element->setFinalMarkdown($markdown);
++
++        $this->outputStartsWithLink = $markdown === '' ? null : $startsWithLink;
++        $this->leadingExclamationMark = $exclamationMark;
++        $this->outputHasInnerBlankLine = strpos(ltrim($markdown), "\n\n") !== false;
++    }
++
++    /**
++     * Whether a backtick or backslash output before the element would merge with or escape the start of its code or HTML
++     *
++     * Converters already keep code and comments apart from those, but anything around them could have trimmed that away
++     * again. For tags kept as HTML, this is the only check.
++     *
++     * @param string $markdown
++     *
++     * @return bool
++     */
++    private function needsSeparator(ElementInterface $element, $markdown)
++    {
++        // Inside of a <pre>, a space would change the code
++        if (preg_match('~^\\\\*+(?:`|<)~', $markdown) !== 1 || $element->isDescendantOf('pre')) {
++            return false;
++        }
++
++        return $markdown[0] === '`' ? PrecedingMarkdown::endsInDelimiterHazard($element) : PrecedingMarkdown::endsInEscape($element);
++    }
++
++    /**
++     * Settles whether a `!` at the start of an element is escaped, now that it's known what is output right before it
++     *
++     * @param Element $element
++     * @param string $markdown
++     * @param array{int, bool} $exclamationMark
++     *
++     * @return array{string, array{int, bool}|null} The Markdown, and what the parent needs to do the same
++     */
++    private function escapeLeadingExclamationMark(Element $element, $markdown, array $exclamationMark)
++    {
++        list($backslashes, $isAdded) = $exclamationMark;
++
++        // Anything else output before them keeps the backslashes before the element apart from the ones inside of it
++        $start = strspn($markdown, " \t\n\r\0\x0B");
++        if (strspn($markdown, '\\', $start) !== $backslashes || substr($markdown, $start + $backslashes, 2) !== '![') {
++            return array($markdown, null);
++        }
++
++        list($count, $isAtStart) = $element->countPrecedingBackslashes();
++
++        // As does whitespace, unless it's at the start of the parent as well, which might trim it
++        if ($start > 0) {
++            return array($markdown, $isAtStart && $count === 0 ? $exclamationMark : null);
++        }
++
++        if ($count % 2 === 1) {
++            $markdown = $isAdded ? (string) substr($markdown, 1) : '\\' . $markdown;
++            $backslashes += $isAdded ? -1 : 1;
++            $isAdded = !$isAdded;
++        }
++
++        return array($markdown, $isAtStart ? array($backslashes + $count, $isAdded) : null);
+     }
+ 
+     /**
+@@ -188,9 +802,8 @@ class HtmlConverter implements HtmlConverterInterface
          $tag = $element->getTagName();
  
          // Strip nodes named in remove_nodes
@@ -1277,10 +2423,30 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
          }
  
          $converter = $this->environment->getConverterByTag($tag);
-@@ -198,6 +460,266 @@ class HtmlConverter implements HtmlConverterInterface
+@@ -198,6 +811,300 @@ class HtmlConverter implements HtmlConverterInterface
          return $converter->convert($element);
      }
  
++    /**
++     * These have no children in HTML, but older versions of libxml leave out the prefix of a tag such as `<x:br>`,
++     * which can have some
++     *
++     * @return bool
++     */
++    private function ignoresChildren(ConverterInterface $converter)
++    {
++        return $converter instanceof HardBreakConverter || $converter instanceof HorizontalRuleConverter || $converter instanceof ImageConverter;
++    }
++
++    /**
++     * @return bool
++     */
++    private function isBundled(ConverterInterface $converter)
++    {
++        // An anonymous class is named after the interface it implements, or the class it extends, followed by an `@`
++        return preg_match('~^' . preg_quote(__NAMESPACE__, '~') . '\\\\Converter\\\\\w++\z~', get_class($converter)) === 1;
++    }
++
 +    /**
 +     * @param string $tag
 +     *
@@ -1294,11 +2460,20 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +    }
 +
 +    /**
++     * @param bool|null $isAfterRawHtml Whether what came right before the element is raw HTML, if not the current state
++     *
 +     * @return bool
 +     */
-+    private function isWhereMarkdownMightNotBeParsed()
++    private function isWhereMarkdownMightNotBeParsed($isAfterRawHtml = null)
 +    {
-+        return $this->isAfterRawHtml;
++        if ($isAfterRawHtml === null ? $this->isAfterRawHtml : $isAfterRawHtml) {
++            return true;
++        }
++
++        // The second is set for everything which a converter from elsewhere has inside of raw HTML, or converts with this
++        // same instance
++        return $this->getConfig()->getOption(RawHtml::KEEPS_ALL_CODE_AS_HTML) === true
++            || $this->getConfig()->getOption(RawHtml::MIGHT_NOT_BE_PARSED) === true;
 +    }
 +
 +    /**
@@ -1307,7 +2482,7 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +    private function isKeptAsHtml(ElementInterface $element, ConverterInterface $converter)
 +    {
 +        $tag = $element->getTagName();
-+        if ($tag[0] === '#' || $this->isRemoved($tag)) {
++        if (!RawHtml::isValidTagName($tag) || $this->isRemoved($tag)) {
 +            return false;
 +        }
 +
@@ -1368,6 +2543,11 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
 +
 +        foreach ($element->getChildren() as $child) {
 +            if ($child->isText()) {
++                // Other text has its line breaks collapsed
++                if ($this->environment->getConverterByTag('#text') instanceof DefaultConverter && strpbrk($child->getValue(), "\r\n") !== false) {
++                    return true;
++                }
++
 +                continue;
 +            }
 +
@@ -1544,7 +2724,7 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
      /**
       * @param string $markdown
       *
-@@ -206,7 +728,6 @@ class HtmlConverter implements HtmlConverterInterface
+@@ -206,7 +1113,6 @@ class HtmlConverter implements HtmlConverterInterface
      protected function sanitize($markdown)
      {
          $markdown = html_entity_decode($markdown, ENT_QUOTES, 'UTF-8');
@@ -1552,12 +2732,32 @@ index 6f98e97b4eb988a841db414c8676f5b309dc58de..ae2d939ea9817db4653caf7b072d0098
          $markdown = trim($markdown); // Remove blank spaces at the beggining of the html
  
          /*
+@@ -229,7 +1135,18 @@ class HtmlConverter implements HtmlConverterInterface
+             }
+         }
+ 
+-        return trim($markdown, "\n\r\0\x0B");
++        $markdown = trim($markdown, "\n\r\0\x0B");
++
++        // Everything up to another one of these would be taken for front matter, and left out along with the start of any
++        // code block which that one is inside of. Some parsers ignore a byte order mark before the first, and take any of
++        // these bytes for a line break before the other, even as part of a character such as `Å`.
++        if (preg_match('/^(\xEF\xBB\xBF)?+---[ \t]*+\n/', $markdown, $matches) === 1
++            && preg_match('/[\n\r\x0B\f\x85](?:---|\.\.\.)/', $markdown, $unused, 0, strlen($matches[0]) - 1) === 1
++        ) {
++            return substr_replace($markdown, '***', isset($matches[1]) ? strlen($matches[1]) : 0, 3);
++        }
++
++        return $markdown;
+     }
+ 
+     /**
 diff --git a/src/LinkSyntax.php b/src/LinkSyntax.php
 new file mode 100644
-index 0000000000000000000000000000000000000000..9efd36f8c371ac2eb54e0eb3d295f47779ec95f3
+index 0000000000000000000000000000000000000000..5f7d65c5701a89883fa3a77f851de5b2c74220e2
 --- /dev/null
 +++ b/src/LinkSyntax.php
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,78 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -1584,8 +2784,8 @@ index 0000000000000000000000000000000000000000..9efd36f8c371ac2eb54e0eb3d295f477
 +    public static function escapeText(string $text): string
 +    {
 +        $text = \str_replace(
-+            ['&', '\\', '"', '<', '>', '[', ']', '*', '_'],
-+            ['&amp;', '&#92;', '&quot;', '&lt;', '&gt;', '&#91;', '&#93;', '&#42;', '&#95;'],
++            ['&', '\\', '"', '<', '>', '[', ']', '*', '_', '^'],
++            ['&amp;', '&#92;', '&quot;', '&lt;', '&gt;', '&#91;', '&#93;', '&#42;', '&#95;', '&#94;'],
 +            $text
 +        );
 +
@@ -1596,12 +2796,31 @@ index 0000000000000000000000000000000000000000..9efd36f8c371ac2eb54e0eb3d295f477
 +    {
 +        $characters = self::hasBalancedParentheses($url) ? '' : '()';
 +
-+        $url = \preg_replace_callback('/[\x00-\x20\x7F"<>\\\\`\[\]*' . $characters . ']/', static function (array $matches): string {
++        // A table could replace a `|` with anything, as set by `table_pipe_escape`
++        $url = \preg_replace_callback('/[\x00-\x20\x7F|"<>\\\\`\[\]*' . $characters . ']/', static function (array $matches): string {
 +            return '%' . \strtoupper(\bin2hex($matches[0]));
 +        }, $url);
 +        \assert($url !== null);
 +
++        // Some parsers would leave this out at either end, which could make a relative URL an absolute one
++        $url = \preg_replace_callback('/^[\p{Z}\x{85}\x{FEFF}]++|(?<![\p{Z}\x{85}\x{FEFF}])[\p{Z}\x{85}\x{FEFF}]++$/Du', static function (array $matches): string {
++            return \rawurlencode($matches[0]);
++        }, $url);
++        \assert($url !== null);
++
 +        return $url;
++    }
++
++    /**
++     * Keeps anything in an escaped destination which looks like an entity from being decoded, which could turn a relative
++     * URL into a `javascript:` one. Autolinks don't support this, as only some parsers decode entities in those.
++     */
++    public static function escapeEntities(string $destination): string
++    {
++        $destination = \preg_replace('/&(?=#?[A-Za-z0-9]++;)/', '&amp;', $destination);
++        \assert($destination !== null);
++
++        return $destination;
 +    }
 +
 +    private static function hasBalancedParentheses(string $url): bool
@@ -1692,10 +2911,10 @@ index 0000000000000000000000000000000000000000..926131741b1d351b825e6dd881c549fd
 +}
 diff --git a/src/PrecedingMarkdown.php b/src/PrecedingMarkdown.php
 new file mode 100644
-index 0000000000000000000000000000000000000000..0e55bf2c1d2b124c320a1878b8ecfc965b5a89e4
+index 0000000000000000000000000000000000000000..920b2091076c5af7b6a1e1d6d59b47edfb40a04b
 --- /dev/null
 +++ b/src/PrecedingMarkdown.php
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,277 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -1716,6 +2935,38 @@ index 0000000000000000000000000000000000000000..0e55bf2c1d2b124c320a1878b8ecfc96
 +     * up, as each of many nested elements could otherwise have a long run of its own
 +     */
 +    public const MAX_SIBLINGS = 100;
++
++    private const MAX_WORD_LENGTH = 1000;
++
++    /**
++     * Has to be even, and more than the length of a word
++     */
++    private const MAX_RUN_LENGTH = 1024;
++
++    /**
++     * Leaves out whatever can't make a difference to anything here, as many elements can come after the same long value.
++     *
++     * That's anything but the run of whitespace or backslashes at the end, and a little of what's before it. In a long run,
++     * only where the last newlines are and whether the number of backslashes is even matter.
++     */
++    public static function shorten(string $markdown): string
++    {
++        if (\strlen($markdown) <= 2 * self::MAX_RUN_LENGTH) {
++            return $markdown;
++        }
++
++        $before = \rtrim($markdown, \substr($markdown, -1) === '\\' ? '\\' : " \t\n\r\0\x0B");
++        $run    = (string) \substr($markdown, \strlen($before));
++        if (\strlen($run) > self::MAX_RUN_LENGTH) {
++            $run = \preg_replace('/[ \t]{3,}+/', '  ', $run) ?? $run;
++        }
++
++        if (\strlen($run) > self::MAX_RUN_LENGTH) {
++            $run = \substr($run, -(self::MAX_RUN_LENGTH + \strlen($run) % 2));
++        }
++
++        return \substr($before, -self::MAX_RUN_LENGTH) . $run;
++    }
 +
 +    /**
 +     * Returns the last two characters output for the earlier siblings of the given element
@@ -1761,22 +3012,20 @@ index 0000000000000000000000000000000000000000..0e55bf2c1d2b124c320a1878b8ecfc96
 +    }
 +
 +    /**
-+     * Whether a code span output next would have its delimiter merged with a backtick, or escaped by a backslash
++     * Whether nothing but whitespace might have been output since the last newline, inside or outside of what the element
++     * is in, up to anything with one of the given tags
 +     *
-+     * Past a long run of siblings which are empty or only backslashes, it's taken to end in an unescaped backslash.
-+     * Where there isn't one, the space added can change how the line is laid out, but code stays as it is.
++     * @param array<string, mixed> $boundaries Tags as keys
 +     */
-+    public static function endsInDelimiterHazard(ElementInterface $element): bool
++    public static function endsInNewline(ElementInterface $element, array $boundaries): bool
 +    {
-+        // Only a whole run of backslashes says whether the last one is itself escaped
-+        $backslashes = 0;
-+        $siblings    = 0;
-+        for ($node = $element; $node !== null; $node = $node->getParent()) {
++        $siblings = 0;
++        for ($node = $element; $node !== null && ! isset($boundaries[$node->getTagName()]); $node = $node->getParent()) {
 +            foreach (self::getSiblingValues($node) as $value) {
-+                $trimmed      = \rtrim($value, '\\');
-+                $backslashes += \strlen($value) - \strlen($trimmed);
-+                if ($trimmed !== '') {
-+                    return $backslashes % 2 === 1 || ($backslashes === 0 && \substr($trimmed, -1) === '`');
++                $value = \rtrim($value, " \t\r\0\x0B\x0C");
++                if ($value !== '') {
++                    // A break kept as HTML can still be turned back into a line break, or taken out
++                    return \substr($value, -1) === "\n" || \substr($value, -4) === '<br>';
 +                }
 +
 +                if (++$siblings > self::MAX_SIBLINGS) {
@@ -1785,7 +3034,135 @@ index 0000000000000000000000000000000000000000..0e55bf2c1d2b124c320a1878b8ecfc96
 +            }
 +        }
 +
-+        return $backslashes % 2 === 1;
++        return false;
++    }
++
++    /**
++     * Whether a code span output next would have its delimiter merged with a backtick, or escaped by a backslash
++     */
++    public static function endsInDelimiterHazard(ElementInterface $element): bool
++    {
++        [$backslashes, $last] = self::getEnd($element);
++
++        return $backslashes % 2 === 1 || ($backslashes === 0 && $last === '`');
++    }
++
++    /**
++     * Whether whatever is output next would be escaped by a backslash
++     */
++    public static function endsInEscape(ElementInterface $element): bool
++    {
++        return self::getEnd($element)[0] % 2 === 1;
++    }
++
++    /**
++     * Whether some parsers would take a code span output next for part of a URL or email address which starts in the text
++     * before it. They turn those into links along with any Markdown in them, up to the next whitespace. Tags can also be
++     * part of a URL if they're inside of brackets or quotes.
++     *
++     * @see https://github.github.com/gfm/#autolinks-extension-
++     */
++    public static function endsInUrl(ElementInterface $element, string $span): bool
++    {
++        $word = self::getEndOfWord($element);
++
++        // These can come before an email address, but can't be part of one
++        $mightBeEmail = $word !== null && \trim($word, '"\'([*_~') !== '' && \preg_match('/^[^\s<@]*+@[A-Za-z0-9_-]++\./', $span) === 1;
++
++        return $word === null || $mightBeEmail || \preg_match('~://|www\.~i', $word) === 1;
++    }
++
++    /**
++     * Returns whatever has been output since the last whitespace, or from the end of the last code span, or null if that's too far back to tell
++     */
++    private static function getEndOfWord(ElementInterface $element): ?string
++    {
++        $isInsideLink = $element->isDescendantOf('a');
++        $word         = '';
++        $siblings     = 0;
++        // The marker of a list item is always followed by a space
++        for ($node = $element; $node !== null && $node->getTagName() !== 'li'; $node = $node->getParent()) {
++            $isInsideLink = $isInsideLink && $node->isDescendantOf('a');
++            foreach (self::getSiblingValues($node) as $value) {
++                if ($siblings++ > self::MAX_SIBLINGS || \strlen($word) >= self::MAX_WORD_LENGTH) {
++                    return null;
++                }
++
++                $end    = self::withoutLinks((string) \substr($value, -self::MAX_WORD_LENGTH));
++                $length = \strcspn(\strrev($end), " \t\r\n\f\v`");
++                $word   = \substr($end, \strlen($end) - $length) . $word;
++                // Links trim their contents, so whitespace at the start of one won't end the word
++                if ($length < \strlen($end) && ! ($isInsideLink && \trim(\substr($end, 0, \strlen($end) - $length)) === '')) {
++                    // Some parsers allow code in the middle of an email address
++                    return \substr($end, -$length - 1, 1) === '`' ? '`' . $word : $word;
++                }
++
++                if (\strlen($value) > self::MAX_WORD_LENGTH) {
++                    return null;
++                }
++            }
++        }
++
++        return \strlen($word) >= self::MAX_WORD_LENGTH ? null : $word;
++    }
++
++    /**
++     * Leaves only the brackets of links and images, as nothing after one can be part of its URL
++     *
++     * A URL before one could take in its `[`, which makes its own URL part of the text, so its text can't end the word.
++     * Any which might not be parsed as a link are kept, such as those with a line break, other brackets or a footnote, a URL
++     * in their text which could take in the rest, or a scheme such as `javascript:` which some parsers don't allow.
++     */
++    private static function withoutLinks(string $markdown): string
++    {
++        $text        = '(?!\^)(?![^\[\]]*?(?:://|www\.))[^\[\]\\\\`<>\r\n]*+';
++        $destination = '(?:(?=(?:https?|ftp|mailto|tel):)|(?![^/?#:()\s]*+:))[^\s()`<>]*+(?:\([^\s()`<>]*+\)[^\s()`<>]*+)*+';
++
++        return \preg_replace('~(?<!\\\\)\[' . $text . '\]\(' . $destination . '\)~i', '[]', $markdown) ?? $markdown;
++    }
++
++    /**
++     * Past a long run of siblings which are empty or only backslashes, it's taken to end in an unescaped backslash.
++     * Where there isn't one, the space added can change how the line is laid out, but code and comments stay as they are.
++     *
++     * @return array{int, string} The number of backslashes output at the end, and the last character before them
++     */
++    private static function getEnd(ElementInterface $element): array
++    {
++        // Only a whole run of backslashes says whether the last one is itself escaped
++        $backslashes = 0;
++        $siblings    = 0;
++        for ($node = $element; $node !== null; $node = $node->getParent()) {
++            foreach (self::getSiblingValues($node) as $value) {
++                [$count, $last] = self::countEndingBackslashes($value);
++                $backslashes   += $count;
++                if ($last !== '') {
++                    return [$backslashes, $last];
++                }
++
++                if (++$siblings > self::MAX_SIBLINGS) {
++                    return [1, ''];
++                }
++            }
++
++            // Whatever this is inside of could still have Markdown of its own put here, such as `**`, so any backslashes
++            // further up can't be relied on to escape this one, and are left out of the count
++            if ($backslashes % 2 === 1) {
++                break;
++            }
++        }
++
++        return [$backslashes, ''];
++    }
++
++    /**
++     * @return array{int, string} The number of backslashes at the end, and the last character before them
++     */
++    private static function countEndingBackslashes(string $value): array
++    {
++        $trimmed = \rtrim($value, '\\');
++
++        return [\strlen($value) - \strlen($trimmed), (string) \substr($trimmed, -1)];
 +    }
 +
 +    /**
@@ -1817,10 +3194,10 @@ index 0000000000000000000000000000000000000000..0e55bf2c1d2b124c320a1878b8ecfc96
 +}
 diff --git a/src/RawHtml.php b/src/RawHtml.php
 new file mode 100644
-index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4589cead7
+index 0000000000000000000000000000000000000000..78a5f2c4cbad9132f6a5c2dbf94f4aca3035aae9
 --- /dev/null
 +++ b/src/RawHtml.php
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,342 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -1835,20 +3212,39 @@ index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4
 +final class RawHtml
 +{
 +    /**
-+     * Tags which start an HTML block no matter what follows them on the line, in any version of the spec
-+     *
-+     * @see https://spec.commonmark.org/0.31.2/#html-blocks
-+     */
-+    /**
 +     * Set on the configuration while an element is converted: whether it's inside of inline Markdown
 +     */
 +    public const IS_INSIDE_INLINE_MARKDOWN = '__INTERNAL_is_inside_inline_markdown';
++
++    /**
++     * Set on the configuration while a document is converted: whether no code can be left as Markdown anywhere in it
++     */
++    public const KEEPS_ALL_CODE_AS_HTML = '__INTERNAL_keeps_all_code_as_html';
++
++    /**
++     * Set on the configuration while an element is converted: whether its Markdown might be left as it is, as part of
++     * HTML, rather than parsed
++     */
++    public const MIGHT_NOT_BE_PARSED = '__INTERNAL_might_not_be_parsed';
 +
 +    /**
 +     * Tags whose contents are always put on the line they start on, so code is never fenced inside of them
 +     */
 +    public const INLINE_CONTENT_TAGS = ['a', 'b', 'em', 'i', 'strong', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'];
 +
++    /**
++     * Tags whose contents are only text to browsers, though older versions of libxml parse some of them like any other.
++     * GitHub Flavored Markdown escapes all of these tags, but not their contents.
++     *
++     * @see https://github.github.com/gfm/#disallowed-raw-html-extension-
++     */
++    private const TEXT_ONLY_TAGS = ['iframe', 'noembed', 'noframes', 'plaintext', 'script', 'style', 'textarea', 'title', 'xmp'];
++
++    /**
++     * Tags which start an HTML block no matter what follows them on the line, in any version of the spec
++     *
++     * @see https://spec.commonmark.org/0.31.2/#html-blocks
++     */
 +    private const BLOCK_TAGS = 'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|pre|script|search|section|source|style|summary|table|tbody|td|textarea|tfoot|th|thead|title|tr|track|ul';
 +
 +    public static function isBlockTag(string $tagName): bool
@@ -1869,6 +3265,10 @@ index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4
 +     */
 +    public static function cannotBeFenced(ElementInterface $element, ?Configuration $config): bool
 +    {
++        if ($config !== null && ($config->getOption(self::KEEPS_ALL_CODE_AS_HTML) === true || $config->getOption(self::MIGHT_NOT_BE_PARSED) === true)) {
++            return true;
++        }
++
 +        $isInsideInlineMarkdown = $config === null ? null : $config->getOption(self::IS_INSIDE_INLINE_MARKDOWN);
 +
 +        return \is_bool($isInsideInlineMarkdown) ? $isInsideInlineMarkdown : self::isInsideInlineMarkdown($element);
@@ -1959,15 +3359,36 @@ index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4
 +    }
 +
 +    /**
-+     * Keeps the element as HTML around the Markdown which its children were converted to
++     * Whether Markdown parsers would recognize the tag, rather than taking all of it for text
++     *
++     * @see https://spec.commonmark.org/0.31.2/#tag-name
 +     */
-+    public static function fromElement(ElementInterface $element): string
++    public static function isValidTagName(string $tagName): bool
 +    {
-+        $html = $element->getChildrenAsString();
++        return \preg_match('/^[A-Za-z][A-Za-z0-9-]*+\z/', $tagName) === 1;
++    }
 +
-+        // The attributes must stay encoded, otherwise their values could break out of their quotes
-+        if (\preg_match('/^<([^\s>\/!?=]++)(?:\s++[^\s=>]++="[^"]*+")*+\s*+>/', $html, $matches) === 1) {
-+            return Backticks::escapeText($matches[0]) . $element->getValue() . '</' . $matches[1] . '>';
++    /**
++     * Keeps the element as HTML around the Markdown which its children were converted to
++     *
++     * Any part of a tag which Markdown parsers don't recognize would make all of it text, and so Markdown of its own which
++     * could break up a code span after it. That leaves out an attribute, or both tags if it's their name.
++     *
++     * @param bool $keepsComments Whether there can be comments in the output
++     */
++    public static function fromElement(ElementInterface $element, bool $keepsComments = false): string
++    {
++        if (\in_array($element->getTagName(), self::TEXT_ONLY_TAGS, true) && self::mightBeParsed($element->getValue(), $keepsComments, $element->isDescendantOf('a'))) {
++            return '';
++        }
++
++        $html = self::getOwnHtml($element);
++        if (\preg_match('/^<([^ >\/!?=]++)/', $html, $matches) === 1 && ($attributes = self::filterAttributes($html)) !== null) {
++            if (! self::isValidTagName($matches[1])) {
++                return $element->getValue();
++            }
++
++            return '<' . $matches[1] . $attributes . '>' . $element->getValue() . '</' . $matches[1] . '>';
 +        }
 +
 +        // Nodes which aren't elements have no tag to keep
@@ -1976,8 +3397,73 @@ index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4
 +        }
 +
 +        $tag = $element->getTagName();
++        if (! self::isValidTagName($tag)) {
++            return $element->getValue();
++        }
 +
 +        return '<' . $tag . '>' . $element->getValue() . '</' . $tag . '>';
++    }
++
++    /**
++     * Only an element's own tag is needed from this, and copying its children would take time proportional to their size
++     */
++    private static function getOwnHtml(ElementInterface $element): string
++    {
++        return $element instanceof Element ? $element->getWithoutChildrenAsString() : $element->getChildrenAsString();
++    }
++
++    /**
++     * Returns the attributes of the tag which the HTML starts with, each after a space, or null if it doesn't start with one
++     */
++    private static function filterAttributes(string $html): ?string
++    {
++        // The attributes must stay encoded, otherwise their values could break out of their quotes.
++        // Only a space comes before each one, while names can contain other whitespace, such as a vertical tab.
++        if (\preg_match('/^<[^ >\/!?=]++((?: [^ =>]++="[^"]*+")*+)>/', $html, $matches) !== 1) {
++            return null;
++        }
++
++        // The others are matched as well, so that nothing inside of their values is taken for an attribute
++        $attributes = \preg_replace('/( [A-Za-z_:][A-Za-z0-9_.:-]*+="[^"]*+")| [^ =>]++="[^"]*+"/', '$1', $matches[1]);
++        \assert($attributes !== null);
++
++        // Some parsers don't recognize every tag, and would then take a link in one of these for an actual one
++        return \strtr(Backticks::escapeText($attributes), ['[' => '&#91;', ']' => '&#93;']);
++    }
++
++    /**
++     * Whether text inside of a tag could be taken for HTML, or for Markdown which affects what's outside of the tag:
++     * a tag or comment, a code fence, or the delimiter row of a table, which has the line before it as its header.
++     *
++     * Some parsers only escape the tag, as with the tagfilter extension of GFM, so the same goes for a link, or a definition
++     * of where links with its label go. A selector such as `[a]:hover` in CSS looks like one of those, but is harmless.
++     */
++    private static function mightBeParsed(string $text, bool $keepsComments, bool $isInsideLink): bool
++    {
++        // The link could end early, along with a definition in the text for where it goes instead
++        if ($isInsideLink && \preg_match('/[`\[\]]|\\\\\z/', $text) === 1) {
++            return true;
++        }
++
++        // Code after the tag is kept as HTML, but the start of a comment could end up inside of a code span, or escaped
++        if ($keepsComments && \preg_match('/`|\\\\\z/', $text) === 1) {
++            return true;
++        }
++
++        // The last one of an odd number of backslashes would escape the closing tag
++        if (\preg_match('/(?<!\\\\)(?:\\\\\\\\)*+\\\\\z/', $text) !== 0) {
++            return true;
++        }
++
++        // Any of the lines could be in a list item, blockquote or description list. The label of a definition could also
++        // start in an earlier tag, as it can have tags in it.
++        $isFence        = '\R[ \t>*+\-0-9.):]*+(?:```|~~~)';
++        $isSelector     = ':?+(?!(?:javascript|vbscript|data|file|https?|ftp|mailto):)[a-z-]++(?![&\\\\])';
++        $isDefinition   = '(?:^|\R)[ \t>*+\-0-9.):~]*+\[[^\[\]]++(?:(?<=\\\\)[\[\]]|\]:(?!' . $isSelector . '))';
++        $endsDefinition = '^(?:[^\[\]\\\\]++|\\\\[\s\S])*+\]:(?!' . $isSelector . ')';
++        $isDelimiterRow = '\R(?=\V*\|)[ \t>*+0-9.):|]*+-[ \t>*+\-0-9.):|]*+(?=\R)';
++
++        return \preg_match('/<[A-Za-z\/!?]|\]\(|' . $isFence . '|' . $isDefinition . '|' . $endsDefinition . '|' . $isDelimiterRow . '/iu', $text) !== 0;
 +    }
 +
 +    public static function getCode(ElementInterface $element): string
@@ -2011,9 +3497,36 @@ index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4
 +    }
 +
 +    /**
++     * Returns the attributes which the element's tag can be kept with, each after a space
++     */
++    public static function getAttributes(ElementInterface $element): string
++    {
++        return self::filterAttributes(self::getOwnHtml($element)) ?? '';
++    }
++
++    /**
++     * Keeps <code> or <pre> as HTML, along with its attributes but none of the tags inside of it
++     *
++     * @param string|null $codeAttributes Set if all of the contents were in a <code> with these attributes
++     */
++    public static function fromCodeElement(ElementInterface $element, ?string $codeAttributes = null): string
++    {
++        $tag        = $element->getTagName();
++        $attributes = self::getAttributes($element);
++        $html       = self::fromCode($element->getValue(), $tag, $attributes);
++        if ($html === '' || $codeAttributes === null) {
++            return $html;
++        }
++
++        $start = \strlen('<' . $tag . $attributes . '>');
++
++        return \substr($html, 0, $start) . '<code' . $codeAttributes . '>' . \substr($html, $start, -\strlen('</' . $tag . '>')) . '</code></' . $tag . '>';
++    }
++
++    /**
 +     * Returns an element holding the code which is safe both as raw HTML and as inline HTML surrounded by Markdown
 +     */
-+    public static function fromCode(string $code, string $tag = 'code'): string
++    public static function fromCode(string $code, string $tag = 'code', string $attributes = ''): string
 +    {
 +        $code = \preg_replace_callback('/[!-\/:-@\[-`{-~]/', static function (array $matches): string {
 +            return '&#' . \ord($matches[0]) . ';';
@@ -2024,7 +3537,7 @@ index 0000000000000000000000000000000000000000..cb3d5c2c8b458b39d045982c571f99a4
 +        $code = \preg_replace('/\r\n|\r|\n/', $tag === 'pre' ? '&#10;' : '', $code);
 +        \assert($code !== null);
 +
-+        return $code === '' ? '' : '<' . $tag . '>' . $code . '</' . $tag . '>';
++        return $code === '' ? '' : '<' . $tag . $attributes . '>' . $code . '</' . $tag . '>';
 +    }
 +}
 diff --git a/src/SiblingPositionCache.php b/src/SiblingPositionCache.php
