@@ -136,6 +136,36 @@ final class HtmlToMarkdownLinearTimeTest extends \PHPUnit\Framework\TestCase
         self::assertLessThan(2 * $factor, $ratio, sprintf('%.3f s for n, %.3f s for 16n (ratio %.1f)', $small, $large, $ratio));
     }
 
+    /**
+     * @return array<string, array{string, int, array<string, mixed>}>
+     */
+    public static function codeAndLinkTextProvider(): array
+    {
+        return [
+            'tags at line starts' => ['tags at line starts', 5000, []],
+            'kept blocks' => ['kept blocks', 5000, []],
+            'blocks in a link' => ['blocks in a link', 5000, []],
+            'code after tildes' => ['code after tildes', 2500, []],
+            'stripped sections' => ['stripped sections', 2500, ['strip_tags' => true]],
+            'URLs after an underscore' => ['URLs after an underscore', 5000, []],
+            'unpaired brackets in a link' => ['unpaired brackets in a link', 5000, []],
+            'links after a URL' => ['links after a URL', 2500, []],
+            'items after an empty item' => ['items after an empty item', 2500, []],
+            'lines which are almost a fence' => ['lines which are almost a fence', 40000, []],
+            'nested custom elements' => ['nested custom elements', 500, []],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-pgg8-xfc5-wqqr')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('codeAndLinkTextProvider')]
+    public function testControlCodeAndLinkTextConvertInLinearTime(string $shape, int $n, array $options): void
+    {
+        self::assertLinear(shape: $shape, n: $n, options: $options);
+    }
+
     private static function backtickRuns(int $n): string
     {
         $runs = '';
@@ -221,6 +251,17 @@ final class HtmlToMarkdownLinearTimeTest extends \PHPUnit\Framework\TestCase
             'links in one cell' => '<table><tr><td>' . str_repeat('<div>Item [1] <a href="https://example.com/a">https://example.com/a</a></div>', $n) . '</td></tr></table>',
             'line separators' => '<p>a <style>' . str_repeat("\u{2028}", $n) . '</style></p>',
             'invalid utf-8' => '<p>' . str_repeat("a\xE9", $n) . '</p>',
+            'tags at line starts' => '<p>' . str_repeat('<br><label>a</label><b></b>', $n) . '<code>x</code></p>',
+            'kept blocks' => str_repeat('<div>a</div> <!-- b --><x-y>c</x-y>', $n) . '<div>' . str_repeat('<div>d</div>e', $n) . '</div><code>f</code>',
+            'blocks in a link' => '<a href="u">' . str_repeat('<h1>a</h1><p>b</p>- c<br><br>', $n) . '</a>',
+            'code after tildes' => '<p>~a <b>b</b> ' . str_repeat('<a href="u_~"><code>``</code></a>~<code>~*</code> ', $n) . '</p>',
+            'stripped sections' => str_repeat('<section>', 200) . str_repeat('<b></b><p>~a <i>b</i></p>', $n) . str_repeat('</section>', 200),
+            'URLs after an underscore' => '<p>' . str_repeat('a_<!---->', $n) . '</p><p>_' . str_repeat('www.', $n) . '</p>',
+            'unpaired brackets in a link' => '<p><a href="u">' . str_repeat('[', $n) . str_repeat('<b>]</b><code>[</code><i>[1]</i>', $n) . '<code>' . str_repeat('[]', $n) . '</code></a></p>',
+            'links after a URL' => '<p>https://a.b/' . str_repeat('<a href="c_d">e</a>', $n) . '</p>',
+            'items after an empty item' => '<ol><li></li><li>~a</li>' . str_repeat('<li><code>~</code><p>b</p></li>', $n) . '</ol>',
+            'lines which are almost a fence' => '<pre>' . str_repeat("  ```  x\n", intdiv($n, 8)) . str_repeat(' ', $n) . '```' . str_repeat(' ', $n) . 'x</pre>',
+            'nested custom elements' => str_repeat(str_repeat('<x-y>', 200) . 'a' . str_repeat('</x-y>', 200) . ' ', intdiv($n, 50)) . '<code>a</code>',
             default => throw new \InvalidArgumentException('Unknown shape ' . $shape),
         };
     }

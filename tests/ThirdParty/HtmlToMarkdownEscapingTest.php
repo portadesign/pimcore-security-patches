@@ -15,13 +15,13 @@ final class HtmlToMarkdownEscapingTest extends \PHPUnit\Framework\TestCase
     {
         return [
             'code right after a URL' => ['<p>https://a.b/<code>&lt;b&gt;</code></p>', 'https://a.b/<code>&#60;b&#62;</code>'],
-            'code across a strikethrough' => ['<p>~~a <code>b~~</code> <code>~</code></p>', '~~a <code>b&#126;&#126;</code> `~`'],
+            'code across a strikethrough' => ['<p>~~a <code>b~~</code> <code>~</code></p>', '~~a <code>b&#126;&#126;</code> <code>&#126;</code>'],
             'code with markup inside bold' => ['<p><b><code>a*&lt;b&gt;</code></b></p>', '**<code>a&#42;&#60;b&#62;</code>**'],
             'code after a space-only code' => ['<p><code> </code> <code>&lt;b&gt;</code></p>', '<code> </code> `<b>`'],
             'link text starting with a caret' => ['<p><a href="u">^a</a></p>', '[&#94;a](u)'],
             'image alt starting with a caret' => ['<img src="a" alt="^b">', '![&#94;b](a)'],
             'pipes in a link href' => ['<a href="|javascript:alert(1)|">x</a>', '[x](%7Cjavascript:alert(1)%7C)'],
-            'pipe in the language of a pre' => ['<pre><code class="language-a|b">x</code></pre>', "```a&#124;b\nx\n```"],
+            'pipe in the language of a pre' => ['<pre><code class="language-a|b">x</code></pre>', "```\nx\n```"],
         ];
     }
 
@@ -85,7 +85,7 @@ final class HtmlToMarkdownEscapingTest extends \PHPUnit\Framework\TestCase
         return [
             'URL and mail in a div' => ['<div>' . $url . ' ' . $mail . '</div>', '<div>' . $urlLink . ' ' . $mailLink . '</div>'],
             'URL in a table cell' => ['<table><tr><td>' . $url . '</td></tr></table>', '<table><tr><td>' . $urlLink . '</td></tr></table>'],
-            'URL right after a div' => ['<div>a</div>' . $url, '<div>a</div>' . $urlLink],
+            'URL right after a div' => ['<div>a</div>' . $url, "<div>a</div>\n\n" . $urlLink],
         ];
     }
 
@@ -115,7 +115,7 @@ final class HtmlToMarkdownEscapingTest extends \PHPUnit\Framework\TestCase
     #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
     public function testListMarkerTextInAnItemIsEscapedOnce(): void
     {
-        self::assertSame("- a  \n  \\* d", self::convert(html: '<ul><li>a<br>* d</li></ul>'));
+        self::assertSame("- a  \n    \\* d", self::convert(html: '<ul><li>a<br>* d</li></ul>'));
     }
 
     /**
@@ -136,8 +136,8 @@ final class HtmlToMarkdownEscapingTest extends \PHPUnit\Framework\TestCase
             'fence-like code with a line separator' => ["<p><code>a\u{2028}`x``</code></p>", [], "<code>a\u{2028}&#96;x&#96;&#96;</code>"],
             'brackets in an attribute of a kept tag' => ['<span title="[a](b)">x</span>', [], '<span title="&#91;a&#93;(b)">x</span>'],
             'tag name Markdown does not know' => ['<p>a <x.y>b</x.y></p>', [], 'a b'],
-            'fenced pre with a pipe in its fence line' => ["<pre>```a|b\n-|-\n&lt;c&gt;\n```</pre>", [], "````\n```a|b\n-|-\n<c>\n```\n````"],
-            'fence of its own over the maximum length' => ['<pre>' . $fence . "\nx\n" . $fence . '</pre>', [], '<pre>' . $entities . '&#10;x&#10;' . $entities . '</pre>'],
+            'fenced pre with a pipe in its fence line' => ["<pre>```a|b\n-|-\n&lt;c&gt;\n```</pre>", [], '<pre><code>&#96;&#96;&#96;a&#124;b&#10;&#45;&#124;&#45;&#10;&#60;c&#62;&#10;&#96;&#96;&#96;&#10;</code></pre>'],
+            'fence of its own over the maximum length' => ['<pre>' . $fence . "\nx\n" . $fence . '</pre>', [], '<pre><code>' . $entities . '&#10;x&#10;' . $entities . '&#10;</code></pre>'],
             'byte order mark and no-break space before an image URL' => ['<img src="&#xFEFF;&#xA0;http://a|b">', [], '![](%EF%BB%BF%C2%A0http://a%7Cb)'],
             'dashes at the end of unstyled bold' => ['<div><b><h2>x|</h2></b><br><code>&lt;c&gt;|</code></div>', ['bold_style' => '', 'strip_tags' => true], "x\\|\n---\n\n  \n`<c>|`"],
         ];
@@ -173,19 +173,35 @@ final class HtmlToMarkdownEscapingTest extends \PHPUnit\Framework\TestCase
             'autolinks in a paragraph' => ['<p>Web: ' . $url . ' or ' . $mail . '</p>', 'Web: <https://example.com/a> or <info@example.com>'],
             'autolink after a blank line in a div' => ['<div><p>Head</p><p>Web: ' . $url . '</p></div>', "<div>Head\n\nWeb: <https://example.com/a>\n\n</div>"],
             'kept table' => ['<table><tr><td>[A] *b* | c</td></tr></table>', '<table><tr><td>\[A\] \*b\* \| c</td></tr></table>'],
-            'CSS in a style' => ['<style>@media (max-width:600px){a[href]{color:red} td>p{margin:0}}</style><p>x</p>', '<style>@media (max-width:600px){a[href]{color:red} td>p{margin:0}}</style></head><body>x'],
             'signature separator in a paragraph' => ['<p>Thanks<br>--<br>Alex</p>', "Thanks  \n\\--  \nAlex"],
             'ampersand entity name in a href' => ['<a href="https://example.com/?a=1&amp;copy=2">x</a>', '[x](https://example.com/?a=1&copy=2)'],
             'Latin-1 byte' => ["<p>caf\xE9</p>", 'café'],
-            'dash after a break in a list item' => ['<ul><li>a<br>- b</li></ul>', "- a  \n  \\- b"],
-            'dash after a break in a heading' => ['<h3>a<br>- b</h3>', "### a  \n- b"],
-            'dash at the start of a list item' => ['<ul><li>- b</li></ul>', '- - b'],
+            'dash after a break in a list item' => ['<ul><li>a<br>- b</li></ul>', "- a  \n    \\- b"],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
     #[\PHPUnit\Framework\Attributes\DataProvider('unchangedProvider')]
     public function testControlOrdinaryOutputIsUnchanged(string $html, string $expected): void
+    {
+        self::assertSame($expected, self::convert(html: $html));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function anotherBlockProvider(): array
+    {
+        return [
+            'CSS in a style' => ['<style>@media (max-width:600px){a[href]{color:red} td>p{margin:0}}</style><p>x</p>', "<style>@media (max-width:600px){a[href]{color:red} td>p{margin:0}}</style>\n</head><body>x"],
+            'dash after a break in a heading' => ['<h3>a<br>- b</h3>', '### a<br>- b'],
+            'dash at the start of a list item' => ['<ul><li>- b</li></ul>', '- \- b'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-pgg8-xfc5-wqqr')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('anotherBlockProvider')]
+    public function testOrdinaryTextDoesNotRunIntoOrStartAnotherBlock(string $html, string $expected): void
     {
         self::assertSame($expected, self::convert(html: $html));
     }
