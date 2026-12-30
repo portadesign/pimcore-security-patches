@@ -1,6 +1,6 @@
 {
     "name": "portadesign/pimcore-security-patches",
-    "description": "Security patches for pimcore/pimcore 10.6.x, its dependency spomky-labs/otphp 10.0.3, firebase/php-jwt 6.11.1, nesbot/carbon 2.74.0, lcobucci/jwt 4.3.0 and league/html-to-markdown 4.10.0 against published advisories, applied automatically on composer require, install and update",
+    "description": "Security patches for pimcore/pimcore 10.6.x, its dependency spomky-labs/otphp 10.0.3, firebase/php-jwt 6.11.1, nesbot/carbon 2.74.0, lcobucci/jwt 4.3.0, league/html-to-markdown 4.10.0, scheb/2fa-bundle 5.13.2, pimcore/data-hub 1.7.5 and egulias/email-validator 3.2.6 against published advisories, applied automatically on composer require, install and update",
     "type": "composer-plugin",
     "license": "GPL-3.0-or-later",
     "authors": [
@@ -22,6 +22,7 @@
         "phpunit/phpunit": "^10.5"
     },
     "conflict": {
+        "egulias/email-validator": "<3.2.6 || >3.2.6",
         "firebase/php-jwt": "<6.11.1 || >6.11.1",
         "lcobucci/jwt": "<4.3.0 || >4.3.0",
         "league/html-to-markdown": "<4.10.0 || >4.10.0",
@@ -354,9 +355,9 @@
             ],
             "league/html-to-markdown": [
                 {
-                    "description": "GHSA-vc6h-86x6-wcjg, GHSA-8m5h-gv5q-jmp5, GHSA-r2cp-59h5-vgjj, GHSA-h3wg-gqjr-jjmw, GHSA-4xjf-2r66-5r28, GHSA-w6j5-gmf8-8crp, GHSA-qwh3-w46j-mj7q, GHSA-rp97-j6m3-6p48, GHSA-92qr-wh4p-255f, GHSA-92fw-w3jq-f32r, PD-2026-016: preserved tag attributes, <pre>/<code> content, link/image attributes, list items, tildes and unconverted parts of the document break out into live HTML; quadratic conversion time and unbounded output of nested elements (one cumulative backport of thephpleague/html-to-markdown, MIT)",
+                    "description": "GHSA-vc6h-86x6-wcjg, GHSA-8m5h-gv5q-jmp5, GHSA-r2cp-59h5-vgjj, GHSA-h3wg-gqjr-jjmw, GHSA-4xjf-2r66-5r28, GHSA-w6j5-gmf8-8crp, GHSA-qwh3-w46j-mj7q, GHSA-rp97-j6m3-6p48, GHSA-92qr-wh4p-255f, GHSA-92fw-w3jq-f32r, GHSA-84g5-6q6p-2cch, GHSA-q66f-692c-7294, GHSA-26v6-c5gq-m3jr, GHSA-f66c-wrc3-j96w, PD-2026-016: preserved tag attributes, <pre>/<code> content, link/image attributes, list items, tildes, text in a <div>, autolinks in raw HTML, preserved comments and unconverted parts of the document break out into live HTML or links; quadratic conversion time and unbounded output of nested elements (one cumulative backport of thephpleague/html-to-markdown, MIT)",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.12/patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch",
-                    "sha256": "1cda042c6c58e89ad54812db672afd9ba821eb7193b77db1623a86414c2e98a1"
+                    "sha256": "db7fc7ce55b8afa80e963bd30750d5b3feefae2c38cb79a0b5b7d51b8b8a988a"
                 }
             ],
             "scheb/2fa-bundle": [
@@ -386,6 +387,13 @@
                     "description": "PD-2026-017: GraphQL type classes declare UnionType::$types and ObjectType::$fields as protected array, so data-hub 1.7.5 boots with webonyx/graphql-php 15.52+",
                     "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.12/patches/data-hub-PD-2026-017-graphql-php-typed-properties.patch",
                     "sha256": "83ae571ae2a3f069eb56e2749399991fc2696174edc472ac692953940ba91ab0"
+                }
+            ],
+            "egulias/email-validator": [
+                {
+                    "description": "GHSA-9h5m-6mj8-8r36, GHSA-gqww-hx7q-rvqm, GHSA-8fc8-4g95-gg3h: RFCValidation and MessageIDValidation refuse bytes after a domain literal and a CR LF that is not followed by a space or a tab in a comment, a quoted local part or a domain literal, in a comment also a lone CR or LF; a domain longer than 253 octets ends parsing before idn_to_ascii() sees it (backport of egulias/EmailValidator 9bef884e1227, ca66ca093795, e5e9c9f956ab, MIT)",
+                    "url": "https://raw.githubusercontent.com/portadesign/pimcore-security-patches/v10.6.12/patches/email-validator-GHSA-9h5m-6mj8-8r36-literal-tail-line-breaks-long-labels.patch",
+                    "sha256": "e971c17dbfd14a295435be0a379003a70183554c98c26fd51500117c8e0bd8e6"
                 }
             ]
         },

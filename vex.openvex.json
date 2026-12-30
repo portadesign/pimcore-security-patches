@@ -2,8 +2,8 @@
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": "https://github.com/portadesign/pimcore-security-patches/vex.openvex.json",
     "author": "Portadesign",
-    "timestamp": "2026-12-28T10:29:56Z",
-    "last_updated": "2026-12-28T10:29:56Z",
+    "timestamp": "2026-12-29T18:59:36Z",
+    "last_updated": "2026-12-29T18:59:36Z",
     "version": 15,
     "tooling": "pimcore-security-patches v10.6.12",
     "statements": [
@@ -1469,6 +1469,127 @@
         },
         {
             "vulnerability": {
+                "name": "GHSA-84g5-6q6p-2cch",
+                "aliases": [
+                    "PKSA-7hct-pvzq-y5k8"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned (repository advisory of thephpleague/html-to-markdown, affected >= 4.8.0, <= 5.2.7, fixed in 5.2.8). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 23e3b93, MIT) to 4.10.0: text directly inside a <div> is escaped with strip_tags, and in a kept <div> * [ \\ ] | and a leading # are entities, so [x](javascript:...) in plain text no longer becomes a link. See tests/ThirdParty/HtmlToMarkdown*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-q66f-692c-7294",
+                "aliases": [
+                    "PKSA-6fcn-sxcy-mj6g"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned (repository advisory of thephpleague/html-to-markdown, affected >= 3.0.0, <= 5.2.7, fixed in 5.2.8). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown d783392 and its prerequisite 9f7dd0e, MIT) to 4.10.0: a link whose text is its own URL or mail address is written as [url](url) instead of <url> inside of or after raw HTML, where a browser reads <https://a/onfocus=...> as a tag with an event handler, and everywhere for a URL with =' or with an = in a path segment. A ! directly before a link is escaped, so the [url](url) does not become an image. See tests/ThirdParty/HtmlToMarkdown*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-26v6-c5gq-m3jr",
+                "aliases": [
+                    "PKSA-818n-2zt5-tc9r"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned (repository advisory of thephpleague/html-to-markdown, affected <= 5.2.7, fixed in 5.2.8). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 5f4b3ff and 4ed9b22 (comments, released in 5.2.4), MIT) to 4.10.0: code, comments, attributes and text that ended up as live HTML or links (table delimiter lines, a pipe in a code language, carriage returns in a <pre> in a list item, long backtick runs, code in emphasis or after a URL, footnotes, preserved comments, entity text in href/src, <style>/<script> contents, front matter, missing converters, declared encodings) are escaped, kept as HTML with entities or left out. The parts for TableConverter, table_pipe_escape and strip_placeholder_links are not ported, 4.10.0 has none of them. See tests/ThirdParty/HtmlToMarkdown*Test.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-f66c-wrc3-j96w",
+                "aliases": [
+                    "PKSA-qsz1-fzx2-zcsp"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/html-to-markdown-GHSA-vc6h-86x6-wcjg-injection-and-linear-time.patch. No CVE assigned (repository advisory of thephpleague/html-to-markdown, affected >= 5.1.3, <= 5.2.7, fixed in 5.2.8). pimcore/pimcore 10.6.9 requires league/html-to-markdown ^4.10.0 (lib/Mail.php, lib/Workflow/Notification/NotificationEmailService.php) and 4.10.0 is the last 4.x. Backport of the upstream fix (thephpleague/html-to-markdown 5f4b3ff, MIT) to 4.10.0: pristine 4.10.0 is outside the range, but the GHSA-8m5h-gv5q-jmp5 backport brought the cause in: with remove_nodes or strip_tags many elements looked back at the same large text (time at four times the input: 11 to 13 times with v10.6.12, 4 with this patch). The contents of removed elements are not converted and the ends of recent text nodes are remembered. The nested-table cause needs TableConverter, which 4.10.0 does not have. See tests/ThirdParty/HtmlToMarkdownLinearTimeTest.php."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-h4xg-j933-pgfw",
+                "aliases": [
+                    "PKSA-dss3-4pt7-98vx"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@4.10.0"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/league/html-to-markdown@v4.10.0",
+                    "identifiers": {
+                        "purl": "pkg:composer/league/html-to-markdown@v4.10.0"
+                    }
+                }
+            ],
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_present",
+            "impact_statement": "league/html-to-markdown 4.10.0 has no TableConverter (added in 5.0.0; no src/Converter/TableConverter.php and no match for TableConverter in the package), and the backport patch does not add one. The advisory is about table captions and column alignments TableConverter keeps after convert(); td, tr, table and caption go through DefaultConverter, which keeps nothing between documents: a <caption> converted first does not appear in the next document of the same HtmlConverter. The advisory lists the affected range as >=5.0.0 <=5.2.7."
+        },
+        {
+            "vulnerability": {
                 "name": "GHSA-q869-8pp7-f9fg",
                 "aliases": [
                     "PKSA-3zv8-2pry-gmyp"
@@ -1612,6 +1733,78 @@
             ],
             "status": "fixed",
             "status_notes": "Fixed by patches/pimcore-CVE-2026-119791-2fa-reset-permission.patch. UserController::reset2FaSecretAction() let every user with the users permission reset the two-factor secret of an admin. The advisory names admin-ui-classic-bundle; on 10.6 the same controller is part of pimcore/pimcore."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-9h5m-6mj8-8r36",
+                "aliases": [
+                    "PKSA-drj8-zmg7-q2hs"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/egulias/email-validator@3.2.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/egulias/email-validator@3.2.6"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/egulias/email-validator@v3.2.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/egulias/email-validator@v3.2.6"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/email-validator-GHSA-9h5m-6mj8-8r36-literal-tail-line-breaks-long-labels.patch. No CVE assigned (affected >= 1.0.0, <= 4.0.4, fixed in 4.0.5). pimcore/pimcore 10.6.9 requires egulias/email-validator ^3.0.0 and 3.2.6 is the last 3.x, so no update reaches the fix. Callers on Pimcore 10: Symfony\\Component\\Mime\\Address (every mail address), the strict mode of Symfony's Email constraint and DataObject\\ClassDefinition\\Data\\Email. Backport of the upstream fix (egulias/EmailValidator 9bef884e1227, MIT) to 3.2.6: DomainPart::doParseDomainPart() moves past the closing bracket of a domain literal and refuses the address unless the input ends there, so user@[127.0.0.1] followed by CR LF and an SMTP command is no longer valid for RFCValidation and MessageIDValidation. Own addition: checkEndOfDomain() still runs on the token before the bracket, as in 3.2.6, so the patch accepts nothing 3.2.6 refused."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-gqww-hx7q-rvqm",
+                "aliases": [
+                    "PKSA-q5t3-8g8c-p7t9"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/egulias/email-validator@3.2.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/egulias/email-validator@3.2.6"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/egulias/email-validator@v3.2.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/egulias/email-validator@v3.2.6"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/email-validator-GHSA-9h5m-6mj8-8r36-literal-tail-line-breaks-long-labels.patch. No CVE assigned (affected >= 1.2.17, <= 4.0.5, fixed in 4.0.7). pimcore/pimcore 10.6.9 requires egulias/email-validator ^3.0.0 and 3.2.6 is the last 3.x, so no update reaches the fix. Callers on Pimcore 10: Symfony\\Component\\Mime\\Address (every mail address), the strict mode of Symfony's Email constraint and DataObject\\ClassDefinition\\Data\\Email. Backport of the upstream fix (egulias/EmailValidator ca66ca093795, MIT) to 3.2.6: Comment, DoubleQuote and DomainLiteral refuse a CR LF that is not followed by a space or a tab (CRLFX2), Comment a lone CR or LF as well; a folded line break stays valid. Same patch file as GHSA-9h5m-6mj8-8r36."
+        },
+        {
+            "vulnerability": {
+                "name": "GHSA-8fc8-4g95-gg3h",
+                "aliases": [
+                    "PKSA-vkg8-98zx-4wms"
+                ]
+            },
+            "products": [
+                {
+                    "@id": "pkg:composer/egulias/email-validator@3.2.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/egulias/email-validator@3.2.6"
+                    }
+                },
+                {
+                    "@id": "pkg:composer/egulias/email-validator@v3.2.6",
+                    "identifiers": {
+                        "purl": "pkg:composer/egulias/email-validator@v3.2.6"
+                    }
+                }
+            ],
+            "status": "fixed",
+            "status_notes": "Fixed by patches/email-validator-GHSA-9h5m-6mj8-8r36-literal-tail-line-breaks-long-labels.patch. No CVE assigned (affected <= 4.0.5, fixed in 4.0.7). pimcore/pimcore 10.6.9 requires egulias/email-validator ^3.0.0 and 3.2.6 is the last 3.x, so no update reaches the fix. Callers on Pimcore 10: Symfony\\Component\\Mime\\Address (every mail address), the strict mode of Symfony's Email constraint and DataObject\\ClassDefinition\\Data\\Email. Backport of the upstream fix (egulias/EmailValidator e5e9c9f956ab, MIT) to 3.2.6: parsing stops with DomainTooLong once the domain exceeds 253 octets and DomainPart::isLabelTooLong() no longer passes a longer label to idn_to_ascii(), so a label of combining marks is refused in linear time (pristine 3.2.6 on PHP 8.1: 0.4 s for 60 kB, 6.1 s for 240 kB). Same patch file as GHSA-9h5m-6mj8-8r36."
         }
     ]
 }

@@ -79,6 +79,14 @@ final class HtmlToMarkdownOutputSizeTest extends \PHPUnit\Framework\TestCase
         self::assertSame("> a\n> \n> > b", self::convert(html: '<blockquote><p>a</p><blockquote>b</blockquote></blockquote>'));
     }
 
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-f66c-wrc3-j96w')]
+    public function testNestedCodeDoesNotMultiplyTheOutput(): void
+    {
+        $html = str_repeat('a<code>', 240) . 'b' . str_repeat('</code>', 240);
+
+        self::assertLessThanOrEqual(\strlen($html), \strlen(self::convert(html: $html)));
+    }
+
     private static function convert(string $html): string
     {
         return (new \League\HTMLToMarkdown\HtmlConverter())->convert($html);

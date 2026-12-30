@@ -78,22 +78,121 @@ final class HtmlToMarkdownLinearTimeTest extends \PHPUnit\Framework\TestCase
         self::assertLinear(shape: 'empty lists at every level', n: 24);
     }
 
-    private static function assertLinear(string $shape, int $n): void
+    /**
+     * @return array<string, array{string, int, array<string, mixed>}>
+     */
+    public static function removedOrEmptyTreeProvider(): array
     {
-        $small = self::fastest(html: self::html(shape: $shape, n: $n));
-        $large = self::fastest(html: self::html(shape: $shape, n: 4 * $n));
-        $ratio = $large / max($small, 1e-6);
-
-        self::assertLessThan(self::RATIO_LIMIT, $ratio, sprintf('%s: %.3f s for n = %d, %.3f s for 4n (ratio %.1f)', $shape, $small, $n, $large, $ratio));
+        return [
+            'removed subtrees in a div' => ['removed tree', 2048, ['strip_tags' => true, 'remove_nodes' => 's']],
+            'removed subtrees in a div, tags kept' => ['removed wrappers', 2048, ['remove_nodes' => 's']],
+            'empty lists after a long item' => ['empty list tree', 2048, ['strip_tags' => true]],
+            'empty lists after tildes' => ['empty lists after tildes', 45000, ['strip_tags' => true]],
+        ];
     }
 
-    private static function fastest(string $html): float
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-f66c-wrc3-j96w')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('removedOrEmptyTreeProvider')]
+    public function testRemovedAndEmptyNodesConvertInLinearTime(string $shape, int $n, array $options): void
+    {
+        self::assertLinear(shape: $shape, n: $n, options: $options);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-q66f-692c-7294')]
+    public function testControlLongAutolinkConvertsInLinearTime(): void
+    {
+        self::assertLinear(shape: 'long autolink', n: 160000);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-q66f-692c-7294')]
+    public function testControlManyLinksInOneCellConvertInLinearTime(): void
+    {
+        self::assertLinear(shape: 'links in one cell', n: 4000);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    public function testControlLineSeparatorsInAStyleConvertInLinearTime(): void
+    {
+        self::assertLinear(shape: 'line separators', n: 40000);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-26v6-c5gq-m3jr')]
+    public function testControlInvalidUtf8ConvertsInLinearTime(): void
+    {
+        self::assertLinear(shape: 'invalid utf-8', n: 100000);
+    }
+
+    #[\PHPUnit\Framework\Attributes\Group('GHSA-f66c-wrc3-j96w')]
+    public function testBacktickRunsOfManyLengthsAreWrappedInLinearTime(): void
+    {
+        $factor = 16;
+        $small = self::fastestSpan(content: self::backtickRuns(n: 200000));
+        $large = self::fastestSpan(content: self::backtickRuns(n: $factor * 200000));
+        $ratio = $large / max($small, 1e-6);
+
+        self::assertLessThan(2 * $factor, $ratio, sprintf('%.3f s for n, %.3f s for 16n (ratio %.1f)', $small, $large, $ratio));
+    }
+
+    private static function backtickRuns(int $n): string
+    {
+        $runs = '';
+        for ($length = 1; $length * $length <= $n; $length++) {
+            $runs .= str_repeat('`', $length) . 'x';
+        }
+
+        return str_repeat('`x', intdiv($n, 4)) . $runs;
+    }
+
+    private static function fastestSpan(string $content): float
     {
         $fastest = INF;
         $spent = 0.0;
         for ($run = 0; $run < 3 && $spent < 4.0; $run++) {
             $start = hrtime(as_number: true);
-            (new \League\HTMLToMarkdown\HtmlConverter())->convert($html);
+            \League\HTMLToMarkdown\Backticks::wrapSpan($content);
+            $elapsed = (hrtime(as_number: true) - $start) / 1e9;
+            $fastest = min($fastest, $elapsed);
+            $spent += $elapsed;
+        }
+
+        return $fastest;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private static function assertLinear(string $shape, int $n, array $options = []): void
+    {
+        $small = self::fastest(html: self::html(shape: $shape, n: $n), options: $options);
+        $large = self::fastest(html: self::html(shape: $shape, n: 4 * $n), options: $options);
+        $ratio = $large / max($small, 1e-6);
+
+        self::assertLessThan(self::RATIO_LIMIT, $ratio, sprintf('%s: %.3f s for n = %d, %.3f s for 4n (ratio %.1f)', $shape, $small, $n, $large, $ratio));
+    }
+
+    private static function tree(string $leaf, int $leaves, string $wrapper): string
+    {
+        $tree = $leaf;
+        for ($count = 1; $count < $leaves; $count *= 2) {
+            $tree = str_repeat('<' . $wrapper . '>' . $tree . '</' . $wrapper . '>', 2);
+        }
+
+        return $tree;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private static function fastest(string $html, array $options): float
+    {
+        $fastest = INF;
+        $spent = 0.0;
+        for ($run = 0; $run < 3 && $spent < 4.0; $run++) {
+            $start = hrtime(as_number: true);
+            (new \League\HTMLToMarkdown\HtmlConverter($options))->convert($html);
             $elapsed = (hrtime(as_number: true) - $start) / 1e9;
             $fastest = min($fastest, $elapsed);
             $spent += $elapsed;
@@ -114,6 +213,14 @@ final class HtmlToMarkdownLinearTimeTest extends \PHPUnit\Framework\TestCase
             'root comments' => str_repeat('<!-- c -->', 2 * $n) . '<p>x</p>',
             'root processing instructions' => str_repeat('<?pi x?>', 2 * $n) . '<p>x</p>',
             'empty lists at every level' => str_repeat(str_repeat('<ul> </ul>', $n) . '<div>', 200) . str_repeat('</div>', 200),
+            'removed tree' => '<div>' . str_repeat('x', 100 * $n) . self::tree(leaf: '<s><ul><li>x</li></ul></s>', leaves: $n, wrapper: 'u') . '</div>',
+            'removed wrappers' => '<div>' . str_repeat('x', 100 * $n) . self::tree(leaf: '<s><ul><li>x</li></ul></s>', leaves: $n, wrapper: 's') . '</div>',
+            'empty list tree' => '<ul><li>' . str_repeat('x', 100 * $n) . ' ' . self::tree(leaf: '<ul><b></b></ul>', leaves: $n, wrapper: 'u') . '</li></ul>',
+            'empty lists after tildes' => '<ul><li>' . str_repeat('~', 4 * $n) . ' ' . self::tree(leaf: '<ul><b></b></ul>', leaves: intdiv($n, 180), wrapper: 'u') . '</li></ul>',
+            'long autolink' => '<p><a href="https://example.com' . str_repeat('/a', $n) . '">https://example.com' . str_repeat('/a', $n) . '</a></p>',
+            'links in one cell' => '<table><tr><td>' . str_repeat('<div>Item [1] <a href="https://example.com/a">https://example.com/a</a></div>', $n) . '</td></tr></table>',
+            'line separators' => '<p>a <style>' . str_repeat("\u{2028}", $n) . '</style></p>',
+            'invalid utf-8' => '<p>' . str_repeat("a\xE9", $n) . '</p>',
             default => throw new \InvalidArgumentException('Unknown shape ' . $shape),
         };
     }
