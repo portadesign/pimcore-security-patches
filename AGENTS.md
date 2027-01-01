@@ -38,6 +38,16 @@ Exception: a fix published by a third-party upstream under MIT or another permis
 - `tests/Unit`: plugin unit tests, `vendor/bin/phpunit -c phpunit.unit.xml.dist`, no host needed. `tests/Unit/Carbon` is timing based (growth ratio at 4x input, limit 8): run it on an idle machine and on PHP 8.3. Its rows `translatedFormat ru F l` and `translatedFormat uk l` time a repeated call with the same format; a copy of the format kept from an earlier call shows on PHP 8.3 (ratio 11 to 12 with the v11.5.5 patch) and not on PHP 8.1, which compares equal strings about 15 times faster (both measured on arm64). Since 2026-12-28 the pristine tree is `nesbot/carbon` 2.74.0: its eight growth rows measure 9 to 16 on PHP 8.1 and 8.3 and 4 with the patch. `testNamesWithoutFormatStayStandalone` covers the name getters read without a format (`monthName`, `dayName`, …): a patch that loses the `!$context` branch changes them and no other Carbon test notices.
 - `composer phpstan` must be clean.
 
+## Building a patch
+
+Owner rules of 2026-12-30. They shorten the work; none of them drops a check.
+
+1. Audit the tests while the patch is built. The tester works on its own copy of the tree and proves every condition the patch adds by mutation as soon as the condition exists: without the condition a test must go red. A condition no test catches gets a test in the same round or a line in Open items; it does not wait for the reviewer.
+2. A backport (see Provenance, only after the `license-check` gate allows it) takes upstream's tests for the fix together with the fix, when their licence allows that too and with its notice kept, and reads the whole commit range between the patched version and the fixed release: each commit is ported or named in Provenance with the reason it is left out. A fix is never picked by the commit its advisory links alone.
+3. No test or assertion counts in this file. The run prints them; this file names the command, the classes and what a red row proves. Counts already here are dated records of one run: do not update them and add no new ones.
+4. Heavy checks run once, on the final tree: `verify.sh`, the timed test classes (one at a time), the unit suite, `composer phpstan` and a clean install in a project. During the rounds run only the test group of the advisory at hand. Any change after the heavy checks repeats them.
+5. Keep the test hosts between rounds and sessions, in a directory a restart or a temp cleanup does not clear, and reuse a host that exists. The lines and separate advisories are independent: build them in parallel, each in its own worktree and host. Timed tests are the exception: one at a time.
+
 ## Settled decisions
 
 - Every advisory is patched; nothing is accepted or skipped. WebDAV must stay fully functional, no proxy precondition (owner decision 2026-11-03).
